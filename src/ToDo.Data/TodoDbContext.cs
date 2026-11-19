@@ -15,6 +15,7 @@ public class TodoDbContext : DbContext
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<Recurrence> Recurrences => Set<Recurrence>();
     public DbSet<AppSetting> Settings => Set<AppSetting>();
+    public DbSet<Attachment> Attachments => Set<Attachment>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -52,9 +53,17 @@ public class TodoDbContext : DbContext
             // 同一ステートメント内のカスケード削除と両立させるため NO ACTION(遅延チェック)。
             e.HasOne(x => x.Status).WithMany().HasForeignKey(x => x.StatusId).OnDelete(DeleteBehavior.NoAction);
             e.HasMany(x => x.Subtasks).WithOne(x => x.Task).HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Attachments).WithOne(x => x.Task).HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<AppSetting>(e => e.HasKey(x => x.Key));
+
+        b.Entity<Attachment>(e =>
+        {
+            e.Property(x => x.FileName).IsRequired();
+            e.Property(x => x.StoredPath).IsRequired();
+            e.HasIndex(x => x.TaskId);
+        });
 
         b.Entity<Tag>(e =>
         {

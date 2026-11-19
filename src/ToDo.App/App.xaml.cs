@@ -216,7 +216,9 @@ public partial class App : Application
     {
         var sc = new ServiceCollection();
         sc.AddDbContextFactory<TodoDbContext>(o => o.UseSqlite($"Data Source={AppPaths.DatabaseFile}"));
-        sc.AddSingleton<TodoService>(p => new TodoService(p.GetRequiredService<IDbContextFactory<TodoDbContext>>()));
+        sc.AddSingleton<TodoService>(p => new TodoService(
+            p.GetRequiredService<IDbContextFactory<TodoDbContext>>(),
+            attachments: new AttachmentStore(AppPaths.AttachmentsDirectory)));
         sc.AddSingleton<MainViewModel>();
         return sc.BuildServiceProvider();
     }
@@ -237,5 +239,8 @@ public partial class App : Application
         var svc = Services.GetRequiredService<TodoService>();
         if ((svc.GetGroupsAsync().GetAwaiter().GetResult()).Count == 0)
             svc.CreateGroupAsync("マイタスク").GetAwaiter().GetResult();
+
+        // 起動時に、DB に登録されていない添付ファイル(削除の取りこぼしなど)を整理する
+        svc.PurgeOrphanAttachmentsAsync().GetAwaiter().GetResult();
     }
 }

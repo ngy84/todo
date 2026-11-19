@@ -9,6 +9,7 @@ public static class AppPaths
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ToDo");
 
     public static string DatabaseFile => Path.Combine(DataDirectory, "todo.db");
+    public static string AttachmentsDirectory => Path.Combine(DataDirectory, "attachments");
     public static string LogDirectory => Path.Combine(DataDirectory, "logs");
 }
 

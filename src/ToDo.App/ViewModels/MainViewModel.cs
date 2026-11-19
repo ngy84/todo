@@ -34,6 +34,7 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<SubtaskVM> Subtasks { get; } = new();
     public ObservableCollection<Status> GroupStatuses { get; } = new();
     public ObservableCollection<Tag> TaskTags { get; } = new();
+    public ObservableCollection<AttachmentVM> Attachments { get; } = new();
 
     [ObservableProperty] private NavNode? _selectedNode;
     [ObservableProperty] private SmartViewItem? _selectedView;
@@ -249,11 +250,14 @@ public partial class MainViewModel : ObservableObject
         Subtasks.Clear();
         GroupStatuses.Clear();
         TaskTags.Clear();
+        Attachments.Clear();
         CurrentTask = taskId == null ? null : await _svc.GetTaskAsync(taskId.Value);
         if (CurrentTask != null)
         {
             foreach (var s in CurrentTask.Subtasks) Subtasks.Add(new SubtaskVM(s));
             foreach (var g in CurrentTask.Tags.OrderBy(g => g.Name)) TaskTags.Add(g);
+            foreach (var a in CurrentTask.Attachments.OrderBy(a => a.CreatedAt))
+                Attachments.Add(new AttachmentVM(a, _svc.GetAttachmentFullPath(a)));
             var groupId = CurrentTask.Section?.GroupId ?? Guid.Empty;
             foreach (var st in await _svc.GetStatusesAsync(groupId)) GroupStatuses.Add(st);
         }
@@ -434,6 +438,47 @@ public partial class MainViewModel : ObservableObject
         await _svc.MoveTaskAsync(taskId, sectionId, int.MaxValue);
         SelectedTask = null;
         await ReloadTasksAsync();
+    }
+
+    // ───────── 添付ファイル ─────────
+
+    /// <summary>ファイルを添付する。失敗したファイルのメッセージを返す(成功したものは追加される)。</summary>
+    public async Task<List<string>> AddAttachmentsAsync(IEnumerable<string> paths)
+    {
+        var errors = new List<string>();
+        if (CurrentTask == null) return errors;
+        var id = CurrentTask.Id;
+        foreach (var path in paths)
+        {
+            try { await _svc.AddAttachmentAsync(id, path); }
+            catch (TodoRuleException ex) { errors.Add(ex.Message); }
+            catch (IOException ex) { errors.Add($"「{Path.GetFileName(path)}」を読み込めませんでした: {ex.Message}"); }
+            catch (UnauthorizedAccessException) { errors.Add($"「{Path.GetFileName(path)}」へのアクセスが拒否されました。"); }
+        }
+        await RefreshTaskAsync(id);
+        return errors;
+    }
+
+    /// <summary>ストリーム(クリップボードの画像など)を添付する。失敗時はメッセージ、成功時は null。</summary>
+    public async Task<string?> AddAttachmentStreamAsync(Stream stream, string fileName)
+    {
+        if (CurrentTask == null) return null;
+        var id = CurrentTask.Id;
+        try
+        {
+            await _svc.AddAttachmentAsync(id, stream, fileName);
+            await RefreshTaskAsync(id);
+            return null;
+        }
+        catch (TodoRuleException ex) { return ex.Message; }
+    }
+
+    public async Task RemoveAttachmentAsync(AttachmentVM a)
+    {
+        if (CurrentTask == null) return;
+        var id = CurrentTask.Id;
+        await _svc.RemoveAttachmentAsync(a.Id);
+        await RefreshTaskAsync(id);
     }
 
     // ───────── 通知 ─────────

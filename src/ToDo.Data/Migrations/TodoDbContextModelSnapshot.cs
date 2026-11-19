@@ -46,6 +46,43 @@ namespace ToDo.Data.Migrations
                     b.ToTable("Settings");
                 });
 
+            modelBuilder.Entity("ToDo.Core.Models.Attachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsImage")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MimeType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("StoredPath")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaskId");
+
+                    b.ToTable("Attachments");
+                });
+
             modelBuilder.Entity("ToDo.Core.Models.Group", b =>
                 {
                     b.Property<Guid>("Id")
@@ -316,6 +353,17 @@ namespace ToDo.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ToDo.Core.Models.Attachment", b =>
+                {
+                    b.HasOne("ToDo.Core.Models.TaskItem", "Task")
+                        .WithMany("Attachments")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Task");
+                });
+
             modelBuilder.Entity("ToDo.Core.Models.Recurrence", b =>
                 {
                     b.HasOne("ToDo.Core.Models.TaskItem", "Task")
@@ -393,6 +441,8 @@ namespace ToDo.Data.Migrations
 
             modelBuilder.Entity("ToDo.Core.Models.TaskItem", b =>
                 {
+                    b.Navigation("Attachments");
+
                     b.Navigation("Recurrence");
 
                     b.Navigation("Subtasks");

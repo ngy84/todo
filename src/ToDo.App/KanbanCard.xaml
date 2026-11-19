@@ -7,6 +7,11 @@
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1" CornerRadius="6" Padding="10,8">
         <StackPanel Spacing="4">
+            <!-- 最初の画像添付のサムネイル -->
+            <Border CornerRadius="4" Visibility="{x:Bind Task.HasCardThumbnail, Mode=OneWay}">
+                <Image Source="{x:Bind Task.CardThumbnail, Mode=OneWay}" Stretch="UniformToFill" MaxHeight="120"
+                       AutomationProperties.Name="添付画像" />
+            </Border>
             <Grid ColumnSpacing="4">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />

@@ -122,7 +122,7 @@ public partial class TodoService
     {
         await using var db = await _factory.CreateDbContextAsync();
         var tasks = await ApplyFilter(db.Tasks.AsNoTracking(), filter)
-            .Include(t => t.Status).Include(t => t.Subtasks).Include(t => t.Tags).Include(t => t.Recurrence)
+            .Include(t => t.Status).Include(t => t.Subtasks).Include(t => t.Tags).Include(t => t.Recurrence).Include(t => t.Attachments)
             .Include(t => t.Section!).ThenInclude(s => s.Group)
             .ToListAsync();
         foreach (var t in tasks) t.Subtasks = t.Subtasks.OrderBy(s => s.SortOrder).ToList();
@@ -199,7 +199,8 @@ public partial class TodoService
                 EF.Functions.Like(t.Title, pattern, "\\") ||
                 EF.Functions.Like(t.Description, pattern, "\\") ||
                 t.Subtasks.Any(s => EF.Functions.Like(s.Title, pattern, "\\")) ||
-                t.Tags.Any(g => EF.Functions.Like(g.Name, pattern, "\\")));
+                t.Tags.Any(g => EF.Functions.Like(g.Name, pattern, "\\")) ||
+                t.Attachments.Any(a => EF.Functions.Like(a.FileName, pattern, "\\")));
         }
 
         return q;

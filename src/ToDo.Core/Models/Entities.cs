@@ -79,6 +79,9 @@ public class TaskItem
     /// <summary>繰り返し設定(なければ null)。期限が必須(仕様 4.4)。</summary>
     public Recurrence? Recurrence { get; set; }
 
+    /// <summary>添付ファイル(作成順)。</summary>
+    public List<Attachment> Attachments { get; set; } = new();
+
     /// <summary>繰り返しで生成されたタスク群を束ねる ID(最初の生成時に付与)。</summary>
     public Guid? SeriesId { get; set; }
 }
@@ -110,4 +113,28 @@ public class AppSetting
 {
     public string Key { get; set; } = "";
     public string Value { get; set; } = "";
+}
+
+/// <summary>
+/// タスクの添付ファイル。実体はアプリのデータフォルダへコピーして保存する(元ファイルは変更しない)。
+/// </summary>
+public class Attachment
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TaskId { get; set; }
+    public TaskItem? Task { get; set; }
+
+    /// <summary>元のファイル名(表示用)。</summary>
+    public string FileName { get; set; } = "";
+
+    /// <summary>添付保存先からの相対パス(区切りは '/')。例: "{taskId}/{attachmentId}.png"。</summary>
+    public string StoredPath { get; set; } = "";
+
+    public string MimeType { get; set; } = "application/octet-stream";
+    public long Size { get; set; }
+
+    /// <summary>画像として扱うか(画像の拡張子で、かつ内容も画像形式のとき)。</summary>
+    public bool IsImage { get; set; }
+
+    public DateTime CreatedAt { get; set; }
 }

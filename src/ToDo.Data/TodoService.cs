@@ -18,13 +18,19 @@ public partial class TodoService
 
     private readonly Func<DateTime> _localNow;
 
+    /// <summary>添付ファイルの保存先(未設定なら null)。</summary>
+    public AttachmentStore? Attachments { get; }
+
     /// <param name="now">更新日時などに使う UTC 現在時刻。</param>
     /// <param name="localNow">期限判定(今日・期限切れ)に使うローカル現在時刻。</param>
-    public TodoService(IDbContextFactory<TodoDbContext> factory, Func<DateTime>? now = null, Func<DateTime>? localNow = null)
+    /// <param name="attachments">添付ファイルの保存先。null の場合は添付機能を使えない(テスト・移行用)。</param>
+    public TodoService(IDbContextFactory<TodoDbContext> factory, Func<DateTime>? now = null, Func<DateTime>? localNow = null,
+        AttachmentStore? attachments = null)
     {
         _factory = factory;
         _now = now ?? (() => DateTime.UtcNow);
         _localNow = localNow ?? (() => DateTime.Now);
+        Attachments = attachments;
     }
 
     // ───────── Group ─────────
@@ -71,6 +77,7 @@ public partial class TodoService
         await using var db = await _factory.CreateDbContextAsync();
         var deleted = await db.Groups.Where(g => g.Id == id).ExecuteDeleteAsync();
         if (deleted == 0) throw NotFound("グループ");
+        await PurgeOrphanAttachmentsAsync();
     }
 
     public async Task ReorderGroupsAsync(IReadOnlyList<Guid> orderedIds)
@@ -112,6 +119,7 @@ public partial class TodoService
         var count = await db.Sections.CountAsync(x => x.GroupId == s.GroupId);
         if (count <= 1) throw new TodoRuleException("グループには少なくとも 1 つのセクションが必要です。");
         await db.Sections.Where(x => x.Id == id).ExecuteDeleteAsync();
+        await PurgeOrphanAttachmentsAsync();
     }
 
     public async Task ReorderSectionsAsync(Guid groupId, IReadOnlyList<Guid> orderedIds)
@@ -205,7 +213,7 @@ public partial class TodoService
     {
         await using var db = await _factory.CreateDbContextAsync();
         var tasks = await db.Tasks.AsNoTracking()
-            .Include(t => t.Status).Include(t => t.Subtasks).Include(t => t.Tags).Include(t => t.Recurrence)
+            .Include(t => t.Status).Include(t => t.Subtasks).Include(t => t.Tags).Include(t => t.Recurrence).Include(t => t.Attachments)
             .Where(t => t.SectionId == sectionId).ToListAsync();
         foreach (var t in tasks) t.Subtasks = t.Subtasks.OrderBy(s => s.SortOrder).ToList();
         return tasks.OrderBy(t => t.SortOrder).ToList();
@@ -214,7 +222,7 @@ public partial class TodoService
     public async Task<TaskItem?> GetTaskAsync(Guid id)
     {
         await using var db = await _factory.CreateDbContextAsync();
-        var t = await db.Tasks.AsNoTracking().Include(x => x.Status).Include(x => x.Subtasks).Include(x => x.Tags).Include(x => x.Recurrence).Include(x => x.Section)
+        var t = await db.Tasks.AsNoTracking().Include(x => x.Status).Include(x => x.Subtasks).Include(x => x.Tags).Include(x => x.Recurrence).Include(x => x.Attachments).Include(x => x.Section)
             .FirstOrDefaultAsync(x => x.Id == id);
         if (t != null) t.Subtasks = t.Subtasks.OrderBy(s => s.SortOrder).ToList();
         return t;
@@ -289,6 +297,7 @@ public partial class TodoService
         await using var db = await _factory.CreateDbContextAsync();
         var n = await db.Tasks.Where(t => t.Id == id).ExecuteDeleteAsync();
         if (n == 0) throw NotFound("タスク");
+        await PurgeOrphanAttachmentsAsync();
     }
 
     /// <summary>タスクを別セクション(別グループ可)の指定位置へ移動する。</summary>

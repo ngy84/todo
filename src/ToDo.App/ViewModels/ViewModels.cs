@@ -95,6 +95,14 @@ public partial class TaskVM : ObservableObject
     /// <summary>通知日時の表示(例: 「🔔 6/15(月) 09:00」)。未設定なら空。</summary>
     [ObservableProperty] private string _notifyText = "";
 
+    /// <summary>添付の件数表示(例: 「📎 2」)。なければ空。</summary>
+    [ObservableProperty] private string _attachText = "";
+
+    /// <summary>かんばんのカードに表示する、最初の画像添付のサムネイル。</summary>
+    [ObservableProperty] private Microsoft.UI.Xaml.Media.ImageSource? _cardThumbnail;
+    [ObservableProperty] private bool _hasCardThumbnail;
+    private Guid? _cardThumbnailId;
+
     [ObservableProperty] private string _tagsText = "";
     [ObservableProperty] private bool _hasTags;
 
@@ -138,9 +146,29 @@ public partial class TaskVM : ObservableObject
 
         Location = t.Section?.Group is { } g2 ? $"{g2.Name} / {t.Section.Name}" : Location;
         NotifyText = t.NotifyAt is { } notifyUtc ? "🔔 " + FormatDue(NotifyRules.ToLocal(notifyUtc), true) : "";
-        SubText = string.Join("   ", new[] { _showLocation ? Location : "", TagsText, NotifyText }.Where(s => s.Length > 0));
+        AttachText = t.Attachments.Count > 0 ? $"📎 {t.Attachments.Count}" : "";
+        UpdateCardThumbnail(t);
+        SubText = string.Join("   ", new[] { _showLocation ? Location : "", TagsText, NotifyText, AttachText }.Where(s => s.Length > 0));
         HasSubText = SubText.Length > 0;
     }
+
+    private void UpdateCardThumbnail(TaskItem t)
+    {
+        var first = t.Attachments.Where(a => a.IsImage).OrderBy(a => a.CreatedAt).FirstOrDefault();
+        if (first == null)
+        {
+            CardThumbnail = null;
+            HasCardThumbnail = false;
+            _cardThumbnailId = null;
+            return;
+        }
+        if (_cardThumbnailId == first.Id) return;     // 同じ画像なら作り直さない
+        var path = Path.Combine(AppPaths.AttachmentsDirectory, first.StoredPath.Replace('/', Path.DirectorySeparatorChar));
+        CardThumbnail = AttachmentThumbnails.Create(path, 480);
+        HasCardThumbnail = true;
+        _cardThumbnailId = first.Id;
+    }
+
 
     public static string FormatDue(DateTime? due, bool hasTime)
     {
@@ -148,4 +176,42 @@ public partial class TaskVM : ObservableObject
         var date = d.Year == DateTime.Now.Year ? d.ToString("M/d(ddd)", Ja) : d.ToString("yyyy/M/d(ddd)", Ja);
         return hasTime ? $"{date} {d:HH:mm}" : date;
     }
+}
+
+/// <summary>詳細ペインの添付 1 件(画像はサムネイル、それ以外はアイコン)。</summary>
+public partial class AttachmentVM : ObservableObject
+{
+    public AttachmentVM(Attachment a, string fullPath)
+    {
+        Id = a.Id;
+        FileName = a.FileName;
+        SizeText = AttachmentRules.FormatSize(a.Size);
+        IsImage = a.IsImage;
+        FullPath = fullPath;
+        IsExecutable = AttachmentRules.IsExecutable(a.FileName);
+        // 画像は縮小してデコードする(大きな画像でもメモリを使いすぎない)
+        if (IsImage) Thumbnail = AttachmentThumbnails.Create(fullPath, 160);
+    }
+
+    public Guid Id { get; }
+    public string FileName { get; }
+    public string SizeText { get; }
+    public bool IsImage { get; }
+    public string FullPath { get; }
+    public bool IsExecutable { get; }
+
+    public Microsoft.UI.Xaml.Media.ImageSource? Thumbnail { get; }
+    public bool ShowThumbnail => IsImage;
+    public bool ShowGlyph => !IsImage;
+}
+
+/// <summary>画像ファイルから縮小デコードしたサムネイルを作る。</summary>
+public static class AttachmentThumbnails
+{
+    public static Microsoft.UI.Xaml.Media.Imaging.BitmapImage Create(string fullPath, int decodeWidth) =>
+        new()
+        {
+            DecodePixelWidth = decodeWidth,
+            UriSource = new Uri(fullPath),
+        };
 }

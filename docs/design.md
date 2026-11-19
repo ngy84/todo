@@ -166,3 +166,10 @@ AppSetting(key, value)
   - `Native/TrayIcon`(Shell_NotifyIcon、右クリックメニュー、エクスプローラー再起動時の再登録)、`Native/StartupRegistration`(Run キー)、`Native/WindowNative`(トレイからの表示・前面化)。
   - 通知の操作でタスクを開く際、絞り込み(検索・タグ・完了非表示)で隠れていれば内部的に解除する(`MainViewModel.OpenTaskAsync`)。
 - スレッド: スケジューラ・トーストの操作の処理はすべて UI スレッドの同期コンテキスト上で動作する(トーストの受信は別スレッドで届くため `DispatcherQueue` へ移す)。
+
+## 13. v0.6.0 の追加(添付ファイル)
+
+- スキーマ: `Attachment(Id, TaskId FK CASCADE, FileName, StoredPath, MimeType, Size, IsImage, CreatedAt)`(マイグレーション `AddAttachments`)。
+- Core: `Attachment`、`AttachmentRules`(画像拡張子・内容(マジックバイト)の判定、実行形式の判定、MIME、ファイル名の整形(拡張子を保って切り詰め)、サイズ表示、上限の定数)。
+- Data: `AttachmentStore`(保存・読み取り・削除・列挙・空フォルダの整理)、`TodoService.AddAttachmentAsync`(パス/ストリーム。上限検証、コピー保存、画像判定、DB 登録。DB 登録に失敗したらファイルを削除)、`RemoveAttachmentAsync`、`PurgeOrphanAttachmentsAsync`。検索は添付ファイル名を対象に含む。
+- App: 詳細ペインの「添付ファイル」欄(追加・貼り付け・一覧・「…」メニュー)、詳細ペイン全体へのドラッグ&ドロップ、Ctrl+V(入力欄にフォーカスがないときのみ)、画像プレビューのダイアログ、`KanbanCard` の画像サムネイル。ファイルを開くのは `Process.Start`(UseShellExecute)。

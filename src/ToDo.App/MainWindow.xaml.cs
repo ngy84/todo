@@ -27,6 +27,7 @@ public sealed partial class MainWindow : Window
         VM.PropertyChanged += VM_PropertyChanged;
         WireKanbanBoard();
         VM.FiltersReset += VM_FiltersReset;
+        RegisterPasteAccelerator();
         Root.Loaded += async (_, _) => await Safe(() => VM.LoadAsync());
     }
 

@@ -167,7 +167,8 @@
         </Grid>
 
         <!-- 右ペイン: タスク詳細 -->
-        <ScrollViewer Grid.Column="2" Background="{ThemeResource LayerFillColorDefaultBrush}">
+        <ScrollViewer Grid.Column="2" Background="{ThemeResource LayerFillColorDefaultBrush}"
+                      AllowDrop="True" DragOver="Detail_DragOver" Drop="Detail_Drop">
             <StackPanel x:Name="DetailPanel" Padding="16" Spacing="12" Visibility="Collapsed">
                 <TextBox x:Name="TitleBox" Header="タイトル" LostFocus="DetailBox_LostFocus" />
                 <Grid ColumnSpacing="8">
@@ -267,6 +268,57 @@
                     <AutoSuggestBox x:Name="TagBox" PlaceholderText="タグを追加して Enter" QueryIcon="Add"
                                     TextChanged="TagBox_TextChanged" QuerySubmitted="TagBox_QuerySubmitted"
                                     AutomationProperties.Name="タグを追加" />
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="添付ファイル" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="＋ 追加…" Click="AttachAdd_Click" AutomationProperties.Name="ファイルを添付" />
+                        <Button Content="貼り付け" Click="AttachPaste_Click" AutomationProperties.Name="クリップボードから添付" />
+                    </StackPanel>
+                    <TextBlock Text="ファイルをここへドラッグ&amp;ドロップ、または Ctrl+V でも追加できます。"
+                               Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <ListView x:Name="AttachmentList" ItemsSource="{x:Bind VM.Attachments}" SelectionMode="None"
+                              Tapped="AttachmentList_Tapped" DoubleTapped="AttachmentList_DoubleTapped"
+                              AutomationProperties.Name="添付ファイル一覧">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AttachmentVM">
+                                <Grid ColumnSpacing="10" Padding="0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="72" Height="54">
+                                        <Border CornerRadius="4" Visibility="{x:Bind ShowThumbnail}">
+                                            <Image Source="{x:Bind Thumbnail}" Stretch="UniformToFill"
+                                                   AutomationProperties.Name="画像のサムネイル" />
+                                        </Border>
+                                        <TextBlock Text="📄" FontSize="30" Visibility="{x:Bind ShowGlyph}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind FileName}" TextTrimming="CharacterEllipsis"
+                                                   ToolTipService.ToolTip="{x:Bind FileName}" />
+                                        <TextBlock Text="{x:Bind SizeText}" Style="{StaticResource CaptionTextBlockStyle}"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Content="…" Background="Transparent" BorderThickness="0"
+                                            VerticalAlignment="Center" AutomationProperties.Name="添付の操作">
+                                        <Button.Flyout>
+                                            <MenuFlyout>
+                                                <MenuFlyoutItem Text="開く" Tag="{x:Bind}" Click="AttachOpen_Click" />
+                                                <MenuFlyoutItem Text="エクスプローラーで表示" Tag="{x:Bind}" Click="AttachReveal_Click" />
+                                                <MenuFlyoutSeparator />
+                                                <MenuFlyoutItem Text="削除" Tag="{x:Bind}" Click="AttachRemove_Click" />
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
                 </StackPanel>
 
                 <TextBox x:Name="DescBox" Header="説明" AcceptsReturn="True" TextWrapping="Wrap"

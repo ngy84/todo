@@ -41,6 +41,8 @@ public static class StatusEditor
         var addName = new TextBox { PlaceholderText = "新しいステータス名", MinWidth = 180 };
         var addKind = KindCombo(StatusKind.InProgress);
         var addButton = new Button { Content = "追加" };
+        AutomationProperties.SetName(addName, "新しいステータス名");
+        AutomationProperties.SetName(addKind, "新しいステータスの種別");
         var addRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         addRow.Children.Add(addName);
         addRow.Children.Add(addKind);
@@ -101,6 +103,7 @@ public static class StatusEditor
 
             // 名前(フォーカスが外れたとき/Enter で確定)
             var name = new TextBox { Text = s.Name, MinWidth = 140 };
+            AutomationProperties.SetName(name, "ステータス名");
             async Task Commit()
             {
                 var text = name.Text.Trim();
@@ -112,6 +115,7 @@ public static class StatusEditor
 
             // 種別
             var kind = KindCombo(s.Kind);
+            AutomationProperties.SetName(kind, "種別");
             kind.SelectionChanged += async (_, e) =>
             {
                 if (e.AddedItems.Count == 0 || kind.SelectedIndex < 0) return;
@@ -131,6 +135,7 @@ public static class StatusEditor
             var delete = new Button { Content = "削除" };
             var targets = all.Where(x => x.Id != s.Id).ToList();
             var migrate = new ComboBox { ItemsSource = targets.Select(t => t.Name).ToList(), SelectedIndex = targets.Count > 0 ? 0 : -1, MinWidth = 160 };
+            AutomationProperties.SetName(migrate, "移行先のステータス");
             var confirm = new Button { Content = "削除する" };
             var deletePanel = new StackPanel { Spacing = 8, Padding = new Thickness(4) };
             deletePanel.Children.Add(new TextBlock { Text = "このステータスのタスクの移行先" });

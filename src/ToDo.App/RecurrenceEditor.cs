@@ -190,6 +190,16 @@ public static class RecurrenceEditor
         content.Children.Add(error);
 
         AutomationProperties.SetName(pattern, "繰り返しの種類");
+        AutomationProperties.SetName(interval, "間隔");
+        AutomationProperties.SetName(monthMode, "毎月の指定方法");
+        AutomationProperties.SetName(monthDay, "毎月の日付");
+        AutomationProperties.SetName(nth, "第何週");
+        AutomationProperties.SetName(nthWeekday, "曜日");
+        AutomationProperties.SetName(endType, "終了条件");
+        AutomationProperties.SetName(endCount, "終了までの回数");
+        AutomationProperties.SetName(endUntil, "終了日");
+        AutomationProperties.SetName(basis, "次回の期限の決め方");
+        for (var i = 0; i < dayToggles.Count; i++) AutomationProperties.SetName(dayToggles[i], WeekLabels[i] + "曜日");
         Refresh();
 
         var dlg = new ContentDialog

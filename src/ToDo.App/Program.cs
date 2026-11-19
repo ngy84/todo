@@ -10,7 +10,20 @@ namespace ToDo.App;
 /// </summary>
 public static class Program
 {
-    private const string InstanceKey = "ToDo.Main";
+    /// <summary>
+    /// 単一インスタンスのキー。データフォルダを環境変数 TODO_DATA_DIR で変えている場合(検証用)は、
+    /// そのフォルダごとに別のインスタンスとして扱い、通常の ToDo と互いに干渉しないようにする。
+    /// </summary>
+    private static readonly string InstanceKey = BuildInstanceKey();
+
+    private static string BuildInstanceKey()
+    {
+        var dir = Environment.GetEnvironmentVariable("TODO_DATA_DIR");
+        if (string.IsNullOrEmpty(dir)) return "ToDo.Main";
+        var hash = System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(dir).ToLowerInvariant()));
+        return "ToDo.Main." + Convert.ToHexString(hash, 0, 6);
+    }
 
     [STAThread]
     public static int Main(string[] args)

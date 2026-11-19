@@ -191,7 +191,7 @@ public partial class MainViewModel : ObservableObject
         if (version != _reloadVersion) return;
 
         // 10,000 件でも変更通知を 1 回にまとめて入れ替える
-        Tasks.ReplaceAll(items.Select(t => new TaskVM(t, showLocation)).ToList());
+        Tasks.ReplaceAll(items.Select(t => new TaskVM(t, showLocation, sectionOnly: ShowKanban)).ToList());
         KanbanStatuses.Clear();
         if (statuses != null) foreach (var s in statuses) KanbanStatuses.Add(s);
         ShowLocation = showLocation;

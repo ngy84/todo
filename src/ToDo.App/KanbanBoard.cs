@@ -18,7 +18,7 @@ namespace ToDo.App;
 /// </summary>
 public sealed class KanbanBoard : UserControl
 {
-    private const double ColumnWidth = 280;
+    private const double ColumnWidth = 236;
 
     private readonly ScrollViewer _scroll = new()
     {
@@ -157,7 +157,8 @@ public sealed class KanbanBoard : UserControl
 
     private FrameworkElement MakeAddColumnButton()
     {
-        var b = new Button { Content = "＋ 列を追加", VerticalAlignment = VerticalAlignment.Top };
+        var b = new Button { Content = "＋", VerticalAlignment = VerticalAlignment.Top, Padding = new Thickness(12, 5, 12, 6) };
+        ToolTipService.SetToolTip(b, "列(ステータス)を追加");
         AutomationProperties.SetName(b, "列(ステータス)を追加");
         b.Click += (_, _) => AddStatusRequested?.Invoke();
         return b;

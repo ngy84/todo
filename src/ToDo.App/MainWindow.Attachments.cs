@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using ToDo.App.Native;
 using ToDo.App.ViewModels;
 using ToDo.Core;
 using Windows.ApplicationModel.DataTransfer;
@@ -33,7 +34,7 @@ public sealed partial class MainWindow
             var view = Clipboard.GetContent();
             if (!HasAttachableContent(view)) return;
             args.Handled = true;
-            await Safe(() => AddFromDataPackageAsync(view));
+            await Safe(() => AddFromDataPackageAsync(view, fromClipboard: true));
         };
         Root.KeyboardAccelerators.Add(accelerator);
     }
@@ -65,7 +66,7 @@ public sealed partial class MainWindow
             await ShowMessageAsync("クリップボードに、添付できるファイルや画像がありません。");
             return;
         }
-        await Safe(() => AddFromDataPackageAsync(view));
+        await Safe(() => AddFromDataPackageAsync(view, fromClipboard: true));
     }
 
     private void Detail_DragOver(object sender, DragEventArgs e)
@@ -84,11 +85,35 @@ public sealed partial class MainWindow
     }
 
     /// <summary>ドラッグ&ドロップ・貼り付けの内容(ファイル or 画像)を添付する。</summary>
-    private async Task AddFromDataPackageAsync(DataPackageView view)
+    /// <param name="fromClipboard">
+    /// クリップボードの貼り付けか。WinRT の <c>GetStorageItemsAsync</c> は多数のファイルを先頭 16 件に切り詰める(検証で確認)ため、
+    /// 貼り付けでは OLE(CF_HDROP)で全件のパスを取得する。
+    /// </param>
+    private async Task AddFromDataPackageAsync(DataPackageView view, bool fromClipboard = false)
     {
+        if (fromClipboard)
+        {
+            var clipboardPaths = ClipboardFiles.GetFilePaths();
+            if (clipboardPaths.Count > 0)
+            {
+                // フォルダは AddAttachmentsAsync が「フォルダは添付できません」と案内する
+                var errors = await VM.AddAttachmentsAsync(clipboardPaths);
+                if (errors.Count > 0) await ShowMessageAsync(string.Join("\n", errors));
+                return;
+            }
+        }
+
         if (view.Contains(StandardDataFormats.StorageItems))
         {
             var items = await view.GetStorageItemsAsync();
+            // ドロップでも 16 件で切れるため、生の FileDrop(DROPFILES)から全件のパスを読む
+            var dropPaths = await TryReadFileDropPathsAsync(view);
+            if (dropPaths.Count > items.Count)
+            {
+                var dropErrors = await VM.AddAttachmentsAsync(dropPaths);
+                if (dropErrors.Count > 0) await ShowMessageAsync(string.Join("\n", dropErrors));
+                return;
+            }
             var files = items.OfType<StorageFile>().ToList();
             if (files.Count > 0)
             {
@@ -106,6 +131,26 @@ public sealed partial class MainWindow
             using var stream = winrtStream.AsStreamForRead();
             var name = $"貼り付け画像-{DateTime.Now:yyyyMMdd-HHmmss}.png";
             if (await VM.AddAttachmentStreamAsync(stream, name) is { } error) await ShowMessageAsync(error);
+        }
+    }
+
+    /// <summary>FileDrop 形式(DROPFILES)のデータからパス一覧を読む。読めなければ空。</summary>
+    private static async Task<IReadOnlyList<string>> TryReadFileDropPathsAsync(DataPackageView view)
+    {
+        try
+        {
+            if (!view.AvailableFormats.Contains("FileDrop", StringComparer.OrdinalIgnoreCase)) return Array.Empty<string>();
+            var data = await view.GetDataAsync("FileDrop");
+            var winrtStream = WinRT.CastExtensions.As<Windows.Storage.Streams.IRandomAccessStream>(data);
+            using var stream = winrtStream.AsStreamForRead();
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            return DropFiles.ParsePaths(ms.ToArray());
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error($"FileDrop の読み取りに失敗: {ex.GetType().Name}");
+            return Array.Empty<string>();
         }
     }
 

@@ -57,11 +57,14 @@ public partial class TaskVM : ObservableObject
     private static readonly CultureInfo Ja = new("ja-JP");
 
     private readonly bool _showLocation;
+    private readonly bool _sectionOnly;
 
-    public TaskVM(TaskItem t, bool showLocation = false)
+    /// <param name="sectionOnly">所属の表示をセクション名だけにする(かんばんはグループが共通のため)。</param>
+    public TaskVM(TaskItem t, bool showLocation = false, bool sectionOnly = false)
     {
         Id = t.Id;
         _showLocation = showLocation;
+        _sectionOnly = sectionOnly;
         Update(t);
     }
 
@@ -148,7 +151,7 @@ public partial class TaskVM : ObservableObject
         NotifyText = t.NotifyAt is { } notifyUtc ? "🔔 " + FormatDue(NotifyRules.ToLocal(notifyUtc), true) : "";
         AttachText = t.Attachments.Count > 0 ? $"📎 {t.Attachments.Count}" : "";
         UpdateCardThumbnail(t);
-        SubText = string.Join("   ", new[] { _showLocation ? Location : "", TagsText, NotifyText, AttachText }.Where(s => s.Length > 0));
+        SubText = string.Join("   ", new[] { _showLocation ? (_sectionOnly ? SectionName : Location) : "", TagsText, NotifyText, AttachText }.Where(s => s.Length > 0));
         HasSubText = SubText.Length > 0;
     }
 

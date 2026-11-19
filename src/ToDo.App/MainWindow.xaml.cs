@@ -63,6 +63,7 @@ public sealed partial class MainWindow : Window
     private async Task<string?> PromptAsync(string title, string initial = "")
     {
         var box = new TextBox { Text = initial, SelectionStart = initial.Length, MinWidth = 280 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, title);
         var dlg = new ContentDialog
         {
             Title = title, Content = box, PrimaryButtonText = "OK", CloseButtonText = "キャンセル",
@@ -321,6 +322,7 @@ public sealed partial class MainWindow : Window
         if (items.Count == 0) { await ShowMessageAsync("移動先のセクションがありません。"); return; }
 
         var combo = new ComboBox { ItemsSource = items.Select(i => i.Label).ToList(), SelectedIndex = 0, MinWidth = 280 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(combo, "移動先のセクション");
         var dlg = new ContentDialog
         {
             Title = "移動先のセクション", Content = combo, PrimaryButtonText = "移動", CloseButtonText = "キャンセル",

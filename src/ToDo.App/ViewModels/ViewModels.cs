@@ -218,3 +218,21 @@ public static class AttachmentThumbnails
             UriSource = new Uri(fullPath),
         };
 }
+
+/// <summary>左ペインのタグ一覧の 1 件(使用件数つき)。</summary>
+public sealed class TagVM
+{
+    public TagVM(Tag tag, int count)
+    {
+        Tag = tag;
+        Count = count;
+    }
+
+    public Tag Tag { get; }
+    public Guid Id => Tag.Id;
+    public string Name => Tag.Name;
+    public int Count { get; }
+
+    /// <summary>一覧に表示する文字列(使用件数つき)。</summary>
+    public string Display => $"{Tag.Name} ({Count})";
+}

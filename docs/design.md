@@ -180,3 +180,8 @@ AppSetting(key, value)
 - App: `SettingsDialog`(常駐・通知・ショートカット一覧・バックアップ/復元)、`MainWindow.Shortcuts`、`BulkObservableCollection`、`KanbanBoard`(セル上限、ステータス変更メニュー)、`Native/PackageIdentity`、`StartupRegistration`(MSIX 時は StartupTask)、`AppInfo`(バージョン)。
 - 配布: `packaging/build-msix.ps1`、`packaging/AppxManifest.template.xml`、`docs/packaging.md`。
 - 検証: `PerformanceTests`(10,000 件のデータ操作の計測)、`docs/ui-test-plan.md`(画面操作テストの実施待ち一覧)。
+
+## v0.7.5 の追加(M8)
+- Core: `TagListRules`(左ペインに出すタグの選択: 使用頻度順の上位 + 選択中、検索、全件)、`StartupViewRules`(起動時の画面の決定)。
+- Data: `TodoService.GetTagUsageAsync`(タグごとの使用件数)、`RenameTagAsync`(同名は拒否)。設定キー `SettingKeys.StartupView` / `LastView`(Settings テーブルに保存。マイグレーション不要)。
+- App: `TagVM`、`MainViewModel.TagList`(入れ替え中は `TagListUpdating`/`TagListUpdated` で View が選択状態を保つ)、`RestoreStartupViewAsync`、設定画面の「起動時に開く画面」。

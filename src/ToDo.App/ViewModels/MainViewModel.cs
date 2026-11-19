@@ -30,6 +30,10 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<NavNode> Nodes { get; } = new();
     public ObservableCollection<SmartViewItem> SmartViews { get; }
     public ObservableCollection<Tag> Tags { get; } = new();
+
+    /// <summary>左ペインに表示するタグ(使用頻度順の上位 + 選択中。検索・「もっと見る」で変わる)。D-022。</summary>
+    public BulkObservableCollection<TagVM> TagList { get; } = new();
+    private Dictionary<Guid, int> _tagUsage = new();
     public BulkObservableCollection<TaskVM> Tasks { get; } = new();
     public ObservableCollection<SubtaskVM> Subtasks { get; } = new();
     public ObservableCollection<Status> GroupStatuses { get; } = new();
@@ -45,6 +49,9 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _headerText = HeaderEmpty;
     [ObservableProperty] private bool _canQuickAdd;
     [ObservableProperty] private bool _showLocation;
+    [ObservableProperty] private string _tagSearch = "";
+    [ObservableProperty] private bool _showAllTags;
+    [ObservableProperty] private int _hiddenTagCount;
 
     /// <summary>かんばん表示を選んでいるか(グループ文脈のときだけ実際に表示される)。</summary>
     [ObservableProperty] private bool _isKanban;
@@ -66,6 +73,16 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>通知日時が変わった(スケジューラの待機を再計算させる)。</summary>
     public event Action? NotifyScheduleChanged;
+
+    /// <summary>タグ一覧(TagList)を入れ替える直前/直後。View 側が選択状態を保つために使う。</summary>
+    public event Action? TagListUpdating;
+    public event Action? TagListUpdated;
+
+    /// <summary>タグが多い(「もっと見る」・検索ボックスを出す)か。</summary>
+    public bool HasManyTags => Tags.Count > TagListRules.DefaultTopCount;
+    public bool ShowMoreTagsButton => HasManyTags && string.IsNullOrWhiteSpace(TagSearch) && (ShowAllTags || HiddenTagCount > 0);
+    public string MoreTagsText => ShowAllTags ? "上位のみ表示" : $"もっと見る({HiddenTagCount})";
+    public IReadOnlySet<Guid> FilterTagIds => _filterTagIds;
 
     /// <summary>絞り込み(検索・タグ・完了非表示)を内部的に解除した。View 側の入力欄を初期状態へ戻す。</summary>
     public event Action? FiltersReset;
@@ -226,10 +243,54 @@ public partial class MainViewModel : ObservableObject
         foreach (var item in SmartViews) item.Count = await _svc.CountAsync(item.View);
     }
 
+    // ───────── 起動時の画面(D-022) ─────────
+
+    private bool _startupRestored;
+
+    /// <summary>設定に従って、起動時に開く画面(最後の画面 / 今日 / すべて)を選択する。LoadAsync の後に 1 回呼ぶ。</summary>
+    public async Task RestoreStartupViewAsync()
+    {
+        var mode = StartupViewRules.ParseMode(await _svc.GetSettingAsync(SettingKeys.StartupView, "last"));
+        var last = await _svc.GetSettingAsync(SettingKeys.LastView, "");
+        var target = StartupViewRules.Resolve(mode, last, id => FindNode(id) != null);
+
+        if (target.NodeId is { } nodeId && FindNode(nodeId) is { } node)
+        {
+            // グループを開いていた場合は、最初のセクションを開く(グループ全体の表示は 8-3 で対応)
+            var section = node.IsGroup ? node.Children.FirstOrDefault() : node;
+            if (section != null)
+            {
+                Nodes.First(g => g.Id == section.GroupId).IsExpanded = true;
+                SelectedNode = section;
+            }
+            else SelectedView = SmartViews.First(v => v.View == SmartView.Today);
+        }
+        else SelectedView = SmartViews.First(v => v.View == (target.View ?? SmartView.Today));
+
+        _startupRestored = true;   // 復元が済むまでは、途中の選択変更を「最後の画面」として保存しない
+    }
+
+    /// <summary>今開いている画面を「最後の画面」として保存する(失敗しても操作は続ける)。</summary>
+    private void SaveLastView()
+    {
+        if (!_startupRestored) return;
+        string? value = SelectedView != null ? StartupViewRules.EncodeView(SelectedView.View)
+            : SelectedNode != null ? StartupViewRules.EncodeNode(SelectedNode.Id) : null;
+        if (value == null) return;
+        _ = SaveLastViewAsync(value);
+    }
+
+    private async Task SaveLastViewAsync(string value)
+    {
+        try { await _svc.SetSettingAsync(SettingKeys.LastView, value); }
+        catch (Exception ex) { AppLog.Error("LastView.Save", ex); }
+    }
+
     partial void OnSelectedNodeChanged(NavNode? value)
     {
         // ツリーとスマートビューは排他的に選択する
         if (value != null && SelectedView != null) SelectedView = null;
+        if (value != null) SaveLastView();
         NotifyKanbanState();
         SelectedTask = null;
         _ = ReloadTasksAsync();
@@ -238,6 +299,7 @@ public partial class MainViewModel : ObservableObject
     partial void OnSelectedViewChanged(SmartViewItem? value)
     {
         if (value != null && SelectedNode != null) SelectedNode = null;
+        if (value != null) SaveLastView();
         NotifyKanbanState();
         SelectedTask = null;
         _ = ReloadTasksAsync();
@@ -285,17 +347,57 @@ public partial class MainViewModel : ObservableObject
     public async Task ReloadTagsAsync()
     {
         var tags = await _svc.GetTagsAsync();
-        // 選択(絞り込み)状態を保つため、コレクションは作り直さず差分で同期する
-        for (var i = Tags.Count - 1; i >= 0; i--)
-            if (!tags.Any(t => t.Id == Tags[i].Id)) Tags.RemoveAt(i);
-        for (var i = 0; i < tags.Count; i++)
-        {
-            var existing = Tags.FirstOrDefault(t => t.Id == tags[i].Id);
-            if (existing == null) Tags.Insert(i, tags[i]);
-        }
+        _tagUsage = await _svc.GetTagUsageAsync();
+        // 名前変更・削除・追加を反映する(Tags は入力補完用。左ペインの一覧は TagList)
+        Tags.Clear();
+        foreach (var t in tags) Tags.Add(t);
         _filterTagIds.RemoveWhere(id => tags.All(t => t.Id != id));
+        RebuildTagList();
     }
 
+    partial void OnTagSearchChanged(string value) => RebuildTagList();
+    partial void OnShowAllTagsChanged(bool value) => RebuildTagList();
+
+    /// <summary>検索語・全件表示・使用件数・選択中のタグから、左ペインに出すタグを決め直す。</summary>
+    public void RebuildTagList()
+    {
+        var entries = Tags.Select(t => new TagListEntry(t.Id, t.Name, _tagUsage.GetValueOrDefault(t.Id))).ToList();
+        var result = TagListRules.Select(entries, _filterTagIds, TagSearch, ShowAllTags);
+        var byId = Tags.ToDictionary(t => t.Id);
+
+        TagListUpdating?.Invoke();
+        TagList.ReplaceAll(result.Items.Select(e => new TagVM(byId[e.Id], e.Count)));
+        HiddenTagCount = result.HiddenCount;
+        TagListUpdated?.Invoke();
+
+        OnPropertyChanged(nameof(HasManyTags));
+        OnPropertyChanged(nameof(ShowMoreTagsButton));
+        OnPropertyChanged(nameof(MoreTagsText));
+    }
+
+    /// <summary>タグが付いているタスクの数(削除の確認表示用)。</summary>
+    public int TagUsageCount(Guid tagId) => _tagUsage.GetValueOrDefault(tagId);
+
+    /// <summary>タグの名前を変更する。付いているすべてのタスクに反映される。</summary>
+    public async Task RenameTagAsync(Guid tagId, string name)
+    {
+        await _svc.RenameTagAsync(tagId, name);
+        await AfterTagChangedAsync();
+    }
+
+    /// <summary>タグを削除する。付いているすべてのタスクから外れる(絞り込み中なら条件からも外れる)。</summary>
+    public async Task DeleteTagAsync(Guid tagId)
+    {
+        await _svc.DeleteTagAsync(tagId);
+        await AfterTagChangedAsync();
+    }
+
+    private async Task AfterTagChangedAsync()
+    {
+        await ReloadTagsAsync();
+        await ReloadTasksAsync();   // 一覧の行のタグ表示・絞り込み結果を更新
+        if (CurrentTask != null) await LoadDetailAsync(CurrentTask.Id);
+    }
     // ───────── グループ/セクション ─────────
 
     public async Task AddGroupAsync(string name)
@@ -423,6 +525,7 @@ public partial class MainViewModel : ObservableObject
         if (CurrentTask == null) return;
         var id = CurrentTask.Id;
         await _svc.RemoveTagFromTaskAsync(id, tag.Id);
+        await ReloadTagsAsync();
         await RefreshTaskAsync(id);
     }
 
@@ -431,6 +534,7 @@ public partial class MainViewModel : ObservableObject
         await _svc.DeleteTaskAsync(taskId);
         SelectedTask = null;
         await ReloadTasksAsync();
+        await ReloadTagsAsync();
     }
 
     public async Task MoveTaskAsync(Guid taskId, Guid sectionId)

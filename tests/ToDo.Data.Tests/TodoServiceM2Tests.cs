@@ -245,6 +245,73 @@ public sealed class TodoServiceM2Tests : IDisposable
     }
 
     [Fact]
+    public async Task Tags_Rename_AppliesToAllTasksThatHaveIt_AndKeepsColor()
+    {
+        var s = await NewSection();
+        var t1 = await _svc.CreateTaskAsync(s.Id, "a");
+        var t2 = await _svc.CreateTaskAsync(s.Id, "b");
+        var tag = await _svc.AddTagToTaskAsync(t1.Id, "old");
+        await _svc.AddTagToTaskAsync(t2.Id, "old");
+        await _svc.UpdateTagAsync(tag.Id, "old", "#112233");
+
+        await _svc.RenameTagAsync(tag.Id, " new ");
+
+        Assert.Equal("new", Assert.Single((await _svc.GetTaskAsync(t1.Id))!.Tags).Name);
+        Assert.Equal("new", Assert.Single((await _svc.GetTaskAsync(t2.Id))!.Tags).Name);
+        var renamed = Assert.Single(await _svc.GetTagsAsync());
+        Assert.Equal("#112233", renamed.Color);
+    }
+
+    [Fact]
+    public async Task Tags_Rename_AllowsChangingOnlyTheCase_AndRejectsExistingNames()
+    {
+        var s = await NewSection();
+        var t = await _svc.CreateTaskAsync(s.Id, "a");
+        var a = await _svc.AddTagToTaskAsync(t.Id, "alpha");
+        await _svc.AddTagToTaskAsync(t.Id, "beta");
+
+        await _svc.RenameTagAsync(a.Id, "ALPHA");
+        Assert.Contains(await _svc.GetTagsAsync(), x => x.Name == "ALPHA");
+        await Assert.ThrowsAsync<TodoRuleException>(() => _svc.RenameTagAsync(a.Id, "Beta"));
+        await Assert.ThrowsAsync<TodoRuleException>(() => _svc.RenameTagAsync(a.Id, "  "));
+        await Assert.ThrowsAsync<TodoRuleException>(() => _svc.RenameTagAsync(Guid.NewGuid(), "x"));
+    }
+
+    [Fact]
+    public async Task Tags_Usage_CountsTasksPerTag_IncludingUnusedAndDone()
+    {
+        var s = await NewSection();
+        var t1 = await _svc.CreateTaskAsync(s.Id, "a");
+        var t2 = await _svc.CreateTaskAsync(s.Id, "b");
+        var hot = await _svc.AddTagToTaskAsync(t1.Id, "hot");
+        await _svc.AddTagToTaskAsync(t2.Id, "hot");
+        var once = await _svc.AddTagToTaskAsync(t1.Id, "once");
+        var unused = await _svc.CreateTagAsync("unused");
+        await _svc.CompleteTaskAsync(t2.Id);
+
+        var usage = await _svc.GetTagUsageAsync();
+        Assert.Equal(2, usage[hot.Id]);
+        Assert.Equal(1, usage[once.Id]);
+        Assert.Equal(0, usage[unused.Id]);
+    }
+
+    [Fact]
+    public async Task Tags_Delete_RemovesItFromEveryTask_AndFromUsage()
+    {
+        var s = await NewSection();
+        var t1 = await _svc.CreateTaskAsync(s.Id, "a");
+        var t2 = await _svc.CreateTaskAsync(s.Id, "b");
+        var tag = await _svc.AddTagToTaskAsync(t1.Id, "x");
+        await _svc.AddTagToTaskAsync(t2.Id, "x");
+        var keep = await _svc.AddTagToTaskAsync(t2.Id, "keep");
+
+        await _svc.DeleteTagAsync(tag.Id);
+
+        Assert.Empty((await _svc.GetTaskAsync(t1.Id))!.Tags);
+        Assert.Equal("keep", Assert.Single((await _svc.GetTaskAsync(t2.Id))!.Tags).Name);
+        Assert.Equal(new[] { keep.Id }, (await _svc.GetTagUsageAsync()).Keys.ToArray());
+    }
+    [Fact]
     public async Task Tags_AreSharedAcrossGroups_AndFilterAnyAll()
     {
         var s1 = await NewSection("G1");

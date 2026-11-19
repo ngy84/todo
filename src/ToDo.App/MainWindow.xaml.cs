@@ -31,9 +31,15 @@ public sealed partial class MainWindow : Window
         VM.PropertyChanged += VM_PropertyChanged;
         WireKanbanBoard();
         VM.FiltersReset += VM_FiltersReset;
+        VM.TagListUpdating += () => _syncingTags = true;
+        VM.TagListUpdated += RestoreTagSelection;
         RegisterPasteAccelerator();
         RegisterShortcuts();
-        Root.Loaded += async (_, _) => await Safe(() => VM.LoadAsync());
+        Root.Loaded += async (_, _) => await Safe(async () =>
+        {
+            await VM.LoadAsync();
+            await VM.RestoreStartupViewAsync();   // 設定に従って、最後の画面 / 今日 / すべて を開く
+        });
     }
 
     // ───────── 共通ヘルパー ─────────
@@ -262,14 +268,57 @@ public sealed partial class MainWindow : Window
         if (e.AddedItems[0] is SmartViewItem item) VM.SelectedView = item;
     }
 
-    private async void TagFilterList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+    // タグ一覧を入れ替えている間(選択が一時的に外れる)は、絞り込みを変更しない
+    private bool _syncingTags;
+
+    private async void TagFilterList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingTags) return;
         await ApplyTagFilter();
+    }
 
     private async void TagMatchAllCheck_Click(object sender, RoutedEventArgs e) => await ApplyTagFilter();
 
+    /// <summary>一覧の入れ替え後、絞り込み中のタグを選択状態に戻す。</summary>
+    private void RestoreTagSelection()
+    {
+        try
+        {
+            TagFilterList.SelectedItems.Clear();
+            foreach (var item in VM.TagList)
+                if (VM.FilterTagIds.Contains(item.Id)) TagFilterList.SelectedItems.Add(item);
+        }
+        finally
+        {
+            // 選択変更の通知が後から届くことがあるため、イベントの処理が終わってから解除する
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => _syncingTags = false);
+        }
+    }
+
+    private void MoreTags_Click(object sender, RoutedEventArgs e) => VM.ShowAllTags = !VM.ShowAllTags;
+
+    private async void RenameTag_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: TagVM tag }) return;
+        var name = await PromptAsync("タグの名前を変更", tag.Name);
+        if (string.IsNullOrWhiteSpace(name) || name.Trim() == tag.Name) return;
+        await Safe(() => VM.RenameTagAsync(tag.Id, name));
+    }
+
+    private async void DeleteTag_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: TagVM tag }) return;
+        var count = VM.TagUsageCount(tag.Id);
+        var message = count > 0
+            ? $"タグ「{tag.Name}」を削除しますか?\n付いている {count} 件のタスクからも外れます(タスクは削除されません)。"
+            : $"タグ「{tag.Name}」を削除しますか?";
+        if (!await ConfirmAsync(message)) return;
+        await Safe(() => VM.DeleteTagAsync(tag.Id));
+    }
+
     private async Task ApplyTagFilter()
     {
-        var ids = TagFilterList.SelectedItems.OfType<Tag>().Select(t => t.Id).ToList();
+        var ids = TagFilterList.SelectedItems.OfType<TagVM>().Select(t => t.Id).ToList();
         var all = TagMatchAllCheck.IsChecked == true;
         await Safe(() => VM.SetTagFilterAsync(ids, all));
     }

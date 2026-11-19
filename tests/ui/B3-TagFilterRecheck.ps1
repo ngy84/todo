@@ -5,7 +5,8 @@
 function Tag-FilterItem([string]$name) {
     $list = Find-El -Name "タグで絞り込み"
     foreach ($i in $list.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
-        if ($i.FindFirst($TS::Descendants, (Cond-Name $name)) -or $i.Current.Name -eq $name) { return $i }
+        $t = $i.FindFirst($TS::Descendants, (Cond-Type $CT::Text))   # v0.7.5 から項目名は「名前 (件数)」
+        if ($t -and (($t.Current.Name -replace " \(\d+\)$","") -eq $name)) { return $i }
     }
 }
 function Toggle-TagFilter([string]$name) {

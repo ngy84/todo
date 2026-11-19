@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using ToDo.App.Native;
 using ToDo.App.ViewModels;
+using ToDo.Core;
 using ToDo.Data;
 using Windows.Storage.Pickers;
 
@@ -28,6 +29,21 @@ public static class SettingsDialog
           + "オフのとき: 自動起動せず、ウィンドウを閉じるとアプリが終了します(アプリが起動していない間は通知されません)。");
         if (StartupRegistration.IsDevBuild)
             residentHelp.Text += "\n\n※ 開発用ビルドのため、Windows 起動時の自動起動は登録されません。";
+
+        // 起動時に開く画面(D-022)
+        var settings = App.Services.GetRequiredService<TodoService>();
+        var startupModes = new (string Label, StartupMode Mode)[]
+        {
+            ("最後に開いていた画面", StartupMode.Last), ("今日", StartupMode.Today), ("すべて", StartupMode.All),
+        };
+        var currentMode = StartupViewRules.ParseMode(await settings.GetSettingAsync(SettingKeys.StartupView, "last"));
+        var startup = new ComboBox
+        {
+            Header = "起動時に開く画面", MinWidth = 260,
+            ItemsSource = startupModes.Select(m => m.Label).ToList(),
+            SelectedIndex = Array.FindIndex(startupModes, m => m.Mode == currentMode),
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(startup, "起動時に開く画面");
 
         var toastState = new TextBlock
         {
@@ -55,6 +71,8 @@ public static class SettingsDialog
         content.Children.Add(resident);
         content.Children.Add(residentHelp);
         content.Children.Add(Separator());
+        content.Children.Add(startup);
+        content.Children.Add(Separator());
         content.Children.Add(toastState);
         content.Children.Add(test);
         content.Children.Add(Separator());
@@ -75,7 +93,9 @@ public static class SettingsDialog
             XamlRoot = xamlRoot,
         }.ShowAsync();
 
-        // 閉じたときに常駐設定の変更を反映する
+        // 閉じたときに設定の変更を反映する
+        if (startup.SelectedIndex >= 0 && startupModes[startup.SelectedIndex].Mode != currentMode)
+            await settings.SetSettingAsync(SettingKeys.StartupView, StartupViewRules.ModeToString(startupModes[startup.SelectedIndex].Mode));
         if (resident.IsOn != app.ResidentEnabled) await app.SetResidentAsync(resident.IsOn);
 
         // ContentDialog は同時に 1 つしか開けないため、ダイアログを閉じてからバックアップ/復元の操作を始める

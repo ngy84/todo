@@ -67,6 +67,25 @@ public partial class TodoService
         await db.SaveChangesAsync();
     }
 
+    /// <summary>タグごとの使用件数(付いているタスクの数。完了済みも含む)。付いていないタグも 0 件で含まれる。</summary>
+    public async Task<Dictionary<Guid, int>> GetTagUsageAsync()
+    {
+        await using var db = await _factory.CreateDbContextAsync();
+        var rows = await db.Tags.AsNoTracking().Select(t => new { t.Id, Count = t.Tasks.Count }).ToListAsync();
+        return rows.ToDictionary(r => r.Id, r => r.Count);
+    }
+
+    /// <summary>タグの名前を変更する(色は維持)。タスクはタグの ID で参照しているため、付いているすべてのタスクに反映される。同名(大文字小文字無視)の別タグがあれば拒否する。</summary>
+    public async Task RenameTagAsync(Guid id, string name)
+    {
+        name = RequireName(name);
+        await using var db = await _factory.CreateDbContextAsync();
+        var tag = await db.Tags.FindAsync(id) ?? throw NotFound("タグ");
+        if (await db.Tags.AnyAsync(t => t.Id != id && t.Name == name))
+            throw new TodoRuleException("同じ名前のタグが既にあります。");
+        tag.Name = name;
+        await db.SaveChangesAsync();
+    }
     /// <summary>タグを削除する。付与されていたタスクからは外れる。</summary>
     public async Task DeleteTagAsync(Guid id)
     {

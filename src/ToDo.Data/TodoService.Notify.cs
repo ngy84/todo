@@ -91,4 +91,10 @@ public static class SettingKeys
 {
     /// <summary>常駐する(Windows 起動時に自動起動し、ウィンドウを閉じてもタスクトレイに残る)。既定は有効(D-005)。</summary>
     public const string Resident = "resident";
+
+    /// <summary>起動時に開く画面(last / today / all)。既定は last(D-022)。</summary>
+    public const string StartupView = "startup_view";
+
+    /// <summary>最後に開いていた画面("view:Today" / "node:<GUID>")。</summary>
+    public const string LastView = "last_view";
 }

@@ -40,16 +40,31 @@
                 <CheckBox x:Name="TagMatchAllCheck" Content="すべて一致" HorizontalAlignment="Right" MinWidth="0"
                           Click="TagMatchAllCheck_Click" AutomationProperties.Name="タグをすべて含む" />
             </Grid>
-            <ListView x:Name="TagFilterList" Grid.Row="2" ItemsSource="{x:Bind VM.Tags}"
-                      SelectionMode="Multiple" MaxHeight="150" SelectionChanged="TagFilterList_SelectionChanged"
-                      AutomationProperties.Name="タグで絞り込み">
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="models:Tag">
-                        <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" AutomationProperties.Name="{x:Bind Name}" />
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
-
+            <StackPanel Grid.Row="2" Spacing="2">
+                <!-- タグが多いときだけ検索ボックスを出す。頻度順の上位 + 選択中を表示し、「もっと見る」で全件(D-022) -->
+                <TextBox x:Name="TagSearchBox" PlaceholderText="タグを検索" Text="{x:Bind VM.TagSearch, Mode=TwoWay}"
+                         Visibility="{x:Bind VM.HasManyTags, Mode=OneWay}" AutomationProperties.Name="タグを検索" />
+                <ListView x:Name="TagFilterList" ItemsSource="{x:Bind VM.TagList}"
+                          SelectionMode="Multiple" MaxHeight="220" SelectionChanged="TagFilterList_SelectionChanged"
+                          AutomationProperties.Name="タグで絞り込み">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TagVM">
+                            <TextBlock Text="{x:Bind Display}" TextTrimming="CharacterEllipsis"
+                                       ToolTipService.ToolTip="{x:Bind Display}" AutomationProperties.Name="{x:Bind Display}">
+                                <TextBlock.ContextFlyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem Text="名前を変更" Tag="{x:Bind}" Click="RenameTag_Click" />
+                                        <MenuFlyoutItem Text="削除" Tag="{x:Bind}" Click="DeleteTag_Click" />
+                                    </MenuFlyout>
+                                </TextBlock.ContextFlyout>
+                            </TextBlock>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <HyperlinkButton x:Name="MoreTagsButton" Content="{x:Bind VM.MoreTagsText, Mode=OneWay}"
+                                 Visibility="{x:Bind VM.ShowMoreTagsButton, Mode=OneWay}" Click="MoreTags_Click"
+                                 Padding="4,2" />
+            </StackPanel>
             <Grid Grid.Row="3" Margin="4,8,4,4">
                 <TextBlock Text="グループ" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                 <Button x:Name="AddGroupButton" Content="＋ グループ" HorizontalAlignment="Right"

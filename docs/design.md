@@ -122,7 +122,7 @@ AppSetting(key, value)
 - ブランチ: `main`(常に動作可能)+ 機能ブランチ `feature/<名前>`。
 - コミットメッセージ: Conventional Commits(`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`)。
 - `.gitignore`: .NET / Visual Studio 標準(bin, obj, .vs, *.user, パッケージ出力)。
-- バイナリ(画像等)は原則コミットしない。
+- バイナリ(画像等)は原則コミットしない。例外: アプリのアイコン(`packaging/icons/` の元画像と `src/ToDo.App/Assets/todo-icon.ico`)。
 - バージョン: `vX.Y.Z` 表記、メジャーは指示があるまで 0(D-012)。リリース時に git タグ `vX.Y.Z` を付与し、csproj の `Version` と MSIX の `Package.appxmanifest`(`X.Y.Z.0`)を一致させる。
 
 ## 8. v0.1.0 実装との差異メモ

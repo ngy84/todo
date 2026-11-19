@@ -171,7 +171,7 @@ public sealed class BackupServiceTests : IDisposable
 
         Assert.False(_store.Exists(later.StoredPath));                 // バックアップに無い添付は消える
         Assert.True(_store.Exists(a.StoredPath));
-        Assert.Equal(1, _store.EnumerateRelativePaths().Count());
+        Assert.Single(_store.EnumerateRelativePaths());
     }
 
     [Fact]

@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window
         VM = vm;
         InitializeComponent();
         Title = "ToDo";
+        SetWindowIcon();
         VM.PropertyChanged += VM_PropertyChanged;
         WireKanbanBoard();
         VM.FiltersReset += VM_FiltersReset;

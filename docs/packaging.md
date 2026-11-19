@@ -53,3 +53,9 @@ MSIX 版は保存先が別(パッケージの領域)のため、未パッケー�
 
 - MSIX 版では、トーストのクリックでアプリを起動するための宣言(`windows.toastNotificationActivation` と COM サーバー)をマニフェストに含めている。
 - 未パッケージ版でのトースト登録は環境依存。設定画面の「テスト通知を送る」で確認する。
+
+## アイコン
+
+- 元画像: `packaging\icons\`(`todo-icon.svg` が原本、`todo-icon-32/64/128/256/1024.png`)。
+- アプリのアイコン `src\ToDo.App\Assets\todo-icon.ico` は `packaging\make-icon.ps1` で上の PNG から生成する(16・24・32・48・64・128・256 px)。アイコンを差し替えたときだけ実行し、生成した .ico をコミットする。
+- 使われる場所: exe のアイコン(`ApplicationIcon`。タスクバー・エクスプローラー・タスクトレイ)、ウィンドウのタイトルバー(`AppWindow.SetIcon`)、MSIX のロゴ(`build-msix.ps1` が 1024px の PNG から 44・50・150 px を生成)。

@@ -64,33 +64,28 @@ dotnet publish $csproj -c $Configuration -p:Platform=x64 -r win-x64 --self-conta
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish に失敗しました。" }
 Get-ChildItem $layout -Filter *.pdb | Remove-Item -Force
 
-# 2. ロゴ画像(チェックマークの簡易アイコン)
+# 2. ロゴ画像(packaging\icons の元画像から必要なサイズへ縮小して生成。バイナリは重複してコミットしない)
 Add-Type -AssemblyName System.Drawing
-function New-Logo([string]$path, [int]$width, [int]$height) {
-    $bmp = New-Object System.Drawing.Bitmap $width, $height
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-    $g.Clear([System.Drawing.Color]::FromArgb(255, 15, 123, 216))
-    $size = [Math]::Min($width, $height)
-    $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::White), ([float]($size * 0.09))
-    $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-    $cx = $width / 2.0; $cy = $height / 2.0
-    $points = [System.Drawing.PointF[]]@(
-        (New-Object System.Drawing.PointF ([float]($cx - $size * 0.25)), ([float]($cy + $size * 0.02))),
-        (New-Object System.Drawing.PointF ([float]($cx - $size * 0.07)), ([float]($cy + $size * 0.20))),
-        (New-Object System.Drawing.PointF ([float]($cx + $size * 0.27)), ([float]($cy - $size * 0.20)))
-    )
-    $g.DrawLines($pen, $points)
-    $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-    $g.Dispose(); $bmp.Dispose()
+function New-Logo([string]$path, [int]$size) {
+    $source = [System.Drawing.Image]::FromFile((Join-Path $PSScriptRoot "icons\todo-icon-1024.png"))
+    try {
+        $bmp = New-Object System.Drawing.Bitmap $size, $size, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $g = [System.Drawing.Graphics]::FromImage($bmp)
+        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+        $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+        $g.Clear([System.Drawing.Color]::Transparent)
+        $g.DrawImage($source, 0, 0, $size, $size)
+        $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+        $g.Dispose(); $bmp.Dispose()
+    }
+    finally { $source.Dispose() }
 }
 $assets = Join-Path $layout "Assets"
 New-Item -ItemType Directory -Path $assets -Force | Out-Null
-New-Logo (Join-Path $assets "StoreLogo.png") 50 50
-New-Logo (Join-Path $assets "Square44x44Logo.png") 44 44
-New-Logo (Join-Path $assets "Square150x150Logo.png") 150 150
+New-Logo (Join-Path $assets "StoreLogo.png") 50
+New-Logo (Join-Path $assets "Square44x44Logo.png") 44
+New-Logo (Join-Path $assets "Square150x150Logo.png") 150
 
 # 3. マニフェスト
 $toastClsid = "6D1B2A94-5E3C-4F7B-9A21-3C8E0F5B7D14"

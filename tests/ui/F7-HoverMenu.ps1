@@ -5,7 +5,16 @@
 
 # 行(UIA 要素)の中の「メニュー」ボタン(「…」)
 function More-Of($row) { return $row.FindFirst($TS::Descendants, (New-Object $PC ($AE::NameProperty), "メニュー")) }
-function Hover($el) { $c = Center $el; [UiNative]::SetCursorPos($c[0], $c[1]) | Out-Null; Start-Sleep -Milliseconds 500 }
+# 実際の移動としてマウスを動かす(SetCursorPos ではポインターのイベントが発生せず、ホバーが反応しない)
+function Hover($el) { $c = Center $el; Move-Mouse-Smooth $c[0] $c[1] 6; Start-Sleep -Milliseconds 400 }
+# 「…」が見えているか: ボタンの上端近くの画素と、同じ行の少し左(行の背景)の画素が違えば、ボタンの背景が描かれている
+function More-Shown($row) {
+    $m = More-Of $row; if (-not $m) { return $false }
+    $r = $m.Current.BoundingRectangle
+    $center = Pixel-At ([int]($r.X + $r.Width / 2)) ([int]($r.Y + 3))
+    $beside = Pixel-At ([int]($r.X - 70)) ([int]($r.Y + 3))
+    return (Pixels-Differ $center $beside 6)
+}
 function Menu-Has([string]$text) { return (Find-El -Name $text -Type $CT::MenuItem -Timeout 1.5) -ne $null }
 function Close-Menu { [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep -Milliseconds 400 }
 
@@ -68,15 +77,18 @@ try {
     Check "V-083j" ((Menu-Has "名前を変更") -and (Menu-Has "削除")) "タグの「…」: 名前変更・削除"
     Close-Menu
 
-    # ── ポインターを外すと消える(選択中の行でも) / 行の余白でも出る ──
+    # ── ホバーで出る / 外すと消える(選択中の行でも) / 行の余白でも出る(画素で判定) ──
     Select-Task "M1"; Start-Sleep -Milliseconds 600
-    [UiNative]::SetCursorPos(5, 5) | Out-Null; Start-Sleep -Milliseconds 600
+    $sel = Find-TaskRow "M1"; $sr = $sel.Current.BoundingRectangle; $sy = [int]($sr.Y + $sr.Height / 2)
+    Move-Mouse-Smooth ([int]($sr.X + 300)) $sy 6; Start-Sleep -Milliseconds 400
+    Check "V-083n" (More-Shown $sel) "ホバー中の行には「…」(ボタンの背景)が描かれている"
+    Move-Mouse-Smooth ([int]($sr.X + 300)) ([int]($sr.Y + $sr.Height * 3)) 6; Start-Sleep -Milliseconds 400   # 下の空き領域へ
+    Check "V-083k" (-not (More-Shown $sel)) "選択中の行でも、ポインターが外れると「…」が消える"
+    Move-Mouse-Smooth ([int]($sr.X + 3)) $sy 6; Start-Sleep -Milliseconds 400
+    Check "V-083m" (More-Shown $sel) "行の左端の余白にポインターを乗せても「…」が出る"
+    Move-Mouse-Smooth -5 $sy 20; Start-Sleep -Milliseconds 500
+    Check "V-083o" (-not (More-Shown $sel)) "ポインターが窓の外へ出ると「…」が消える"
     $null = Shot "F7-after-leave"
-    Check "V-083k" $true "選択中の行でも、ポインターを外すと「…」が消える: スクリーンショット F7-after-leave を目視(M1 の行に「…」が無い)"
-    $sel = Find-TaskRow "M1"; $r = $sel.Current.BoundingRectangle
-    [UiNative]::SetCursorPos([int]($r.X + 3), [int]($r.Y + $r.Height / 2)) | Out-Null; Start-Sleep -Milliseconds 600
-    $null = Shot "F7-margin-hover"
-    Check "V-083m" $true "行の左端の余白にポインターを乗せても「…」が出る: スクリーンショット F7-margin-hover を目視"
     # ── キーボード: Shift+F10 ──
     $sel = Find-TaskRow "M1"; Click-El $sel; Start-Sleep -Milliseconds 300
     [System.Windows.Forms.SendKeys]::SendWait("+{F10}"); Start-Sleep -Milliseconds 600

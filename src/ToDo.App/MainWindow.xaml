@@ -81,7 +81,7 @@
             </Grid>
             <StackPanel Grid.Row="2" Spacing="2">
                 <!-- タグが多いときだけ検索ボックスを出す。頻度順の上位 + 選択中を表示し、「もっと見る」で全件(D-022) -->
-                <TextBox x:Name="TagSearchBox" PlaceholderText="タグを検索" Text="{x:Bind VM.TagSearch, Mode=TwoWay}"
+                <TextBox x:Name="TagSearchBox" PlaceholderText="タグを検索" Text="{x:Bind VM.TagSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          Visibility="{x:Bind VM.HasManyTags, Mode=OneWay}" AutomationProperties.Name="タグを検索" />
                 <ListView x:Name="TagFilterList" ItemsSource="{x:Bind VM.TagList}"
                           SelectionMode="Multiple" MaxHeight="220" SelectionChanged="TagFilterList_SelectionChanged"
@@ -281,7 +281,7 @@
                      KeyDown="QuickAddBox_KeyDown" AutomationProperties.Name="タスクを追加" />
             <local:KanbanBoard x:Name="Board" Grid.Row="3" Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" />
             <ListView x:Name="TaskList" Grid.Row="3" ItemsSource="{x:Bind VM.Tasks}" Visibility="{x:Bind VM.ShowList, Mode=OneWay}"
-                      KeyDown="TaskList_KeyDown" DoubleTapped="TaskList_DoubleTapped" Tapped="TaskList_Tapped" AutomationProperties.Name="タスク一覧"
+                      DoubleTapped="TaskList_DoubleTapped" Tapped="TaskList_Tapped" AutomationProperties.Name="タスク一覧"
                       ContextRequested="List_ContextRequested" PointerMoved="List_PointerMoved" PointerExited="List_PointerExited"
                       SelectionMode="Single" SelectionChanged="TaskList_SelectionChanged"
                       CanReorderItems="True" CanDragItems="True" AllowDrop="True"

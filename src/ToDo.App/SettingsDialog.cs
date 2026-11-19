@@ -76,17 +76,30 @@ public static class SettingsDialog
         content.Children.Add(Separator());
         content.Children.Add(new TextBlock { Text = "バックアップ / 復元", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         content.Children.Add(backupHelp);
+
+        // バックアップ / 復元のボタンは、ダイアログ下部のボタン(3 つ並ぶと狭い幅で文字が切れる)ではなく、本文に置く。
+        // ContentDialog は同時に 1 つしか開けないため、押したらダイアログを閉じてから操作を始める(action に覚えておく)
+        ContentDialog? dialog = null;
+        string? action = null;
+        Button BackupButton(string text, string name, string act)
+        {
+            var b = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Stretch };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, name);
+            b.Click += (_, _) => { action = act; dialog?.Hide(); };
+            return b;
+        }
+        content.Children.Add(BackupButton("バックアップを作成…", "バックアップを作成", "export"));
+        content.Children.Add(BackupButton("バックアップから復元…", "バックアップから復元", "restore"));
         content.Children.Add(Caption($"ToDo v{AppInfo.VersionText}\nデータの保存先: {AppPaths.DataDirectory}"));
 
-        var result = await new ContentDialog
+        dialog = new ContentDialog
         {
             Title = "設定",
             Content = new ScrollViewer { Content = content, MaxHeight = DialogLayout.MaxContentHeight(xamlRoot, 560), VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
-            PrimaryButtonText = "バックアップを作成…",
-            SecondaryButtonText = "バックアップから復元…",
             CloseButtonText = "閉じる",
             XamlRoot = xamlRoot,
-        }.ShowAsync();
+        };
+        await dialog.ShowAsync();
 
         // 閉じたときに設定の変更を反映する
         if (startup.SelectedIndex >= 0 && startupModes[startup.SelectedIndex].Mode != currentMode)
@@ -94,8 +107,8 @@ public static class SettingsDialog
         if (resident.IsOn != app.ResidentEnabled) await app.SetResidentAsync(resident.IsOn);
 
         // ContentDialog は同時に 1 つしか開けないため、ダイアログを閉じてからバックアップ/復元の操作を始める
-        if (result == ContentDialogResult.Primary) await ExportAsync(window, xamlRoot);
-        else if (result == ContentDialogResult.Secondary) await RestoreAsync(window, xamlRoot);
+        if (action == "export") await ExportAsync(window, xamlRoot);
+        else if (action == "restore") await RestoreAsync(window, xamlRoot);
     }
 
     // ───────── ショートカットの割り当て(D-022) ─────────
@@ -119,12 +132,15 @@ public static class SettingsDialog
         if (main == null) return panel;
 
         var working = new Dictionary<ShortcutCommand, KeyChord>(main.Shortcuts);
-        var error = new TextBlock
+        // 拒否の理由は、キー一覧の一番下ではなく、そのキーの行のすぐ下に出す(一覧の途中の行だと、一番下は画面外になって見えないため)
+        TextBlock NewErrorText() => new()
         {
             TextWrapping = TextWrapping.Wrap, FontSize = 12,
             Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.IndianRed),
             Visibility = Visibility.Collapsed,
         };
+        var rowErrors = new Dictionary<ShortcutCommand, TextBlock>();
+        var generalError = NewErrorText();   // 保存の失敗など、特定のキーに結び付かないもの
         var buttons = new Dictionary<ShortcutCommand, Button>();
         ShortcutCommand? capturing = null;
 
@@ -137,16 +153,21 @@ public static class SettingsDialog
             if (buttons[command].Tag is Button reset) reset.IsEnabled = !isDefault;
         }
 
-        void ShowError(string? message)
+        // command のキーの行に理由を出す(null なら、すべての理由を消す)
+        void ShowError(ShortcutCommand? command, string? message)
         {
-            error.Text = message ?? "";
-            error.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible;
+            foreach (var t in rowErrors.Values) t.Visibility = Visibility.Collapsed;
+            generalError.Visibility = Visibility.Collapsed;
+            if (message == null) return;
+            var target = command is { } c && rowErrors.TryGetValue(c, out var rowText) ? rowText : generalError;
+            target.Text = message;
+            target.Visibility = Visibility.Visible;
+            target.StartBringIntoView();   // 一覧がスクロールされていても、理由が見える位置まで動かす
         }
-
         async Task Commit()
         {
             try { await main.SetShortcutsAsync(working); }
-            catch (Exception ex) { AppLog.Error("Shortcuts.Save", ex); ShowError("ショートカットを保存できませんでした。"); }
+            catch (Exception ex) { AppLog.Error("Shortcuts.Save", ex); ShowError(null, "ショートカットを保存できませんでした。"); }
         }
 
         foreach (var def in ShortcutRules.Definitions)
@@ -162,7 +183,7 @@ public static class SettingsDialog
             {
                 var previous = capturing;
                 capturing = command;
-                ShowError(null);
+                ShowError(null, null);
                 if (previous is { } p && p != command) Refresh(p);
                 Refresh(command);
                 key.Focus(FocusState.Programmatic);
@@ -191,12 +212,12 @@ public static class SettingsDialog
                 capturing = null;
                 if (ShortcutRules.Validate(command, chord, working) is { } problem)
                 {
-                    ShowError(problem);
+                    ShowError(command, problem);
                     Refresh(command);
                     return;
                 }
                 working[command] = chord;
-                ShowError(null);
+                ShowError(null, null);
                 Refresh(command);
                 await Commit();
             };
@@ -205,11 +226,11 @@ public static class SettingsDialog
                 var defaultChord = ShortcutRules.DefinitionOf(command).Default;
                 if (ShortcutRules.Validate(command, defaultChord, working) is { } problem)
                 {
-                    ShowError(problem);   // 既定のキーを別のコマンドが使っている
+                    ShowError(command, problem);   // 既定のキーを別のコマンドが使っている
                     return;
                 }
                 working[command] = defaultChord;
-                ShowError(null);
+                ShowError(null, null);
                 Refresh(command);
                 await Commit();
             };
@@ -221,7 +242,12 @@ public static class SettingsDialog
             row.Children.Add(new TextBlock { Text = def.Label, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
             Grid.SetColumn(key, 1); row.Children.Add(key);
             Grid.SetColumn(reset, 2); row.Children.Add(reset);
-            panel.Children.Add(row);
+            var errorText = NewErrorText();
+            rowErrors[command] = errorText;
+            var rowPanel = new StackPanel { Spacing = 2 };
+            rowPanel.Children.Add(row);
+            rowPanel.Children.Add(errorText);
+            panel.Children.Add(rowPanel);
             Refresh(command);
         }
 
@@ -230,11 +256,11 @@ public static class SettingsDialog
         {
             capturing = null;
             foreach (var (c, chord) in ShortcutRules.Defaults()) working[c] = chord;
-            ShowError(null);
+            ShowError(null, null);
             foreach (var c in buttons.Keys) Refresh(c);
             await Commit();
         };
-        panel.Children.Add(error);
+        panel.Children.Add(generalError);
         panel.Children.Add(resetAll);
         panel.Children.Add(Caption("Shift+F10 / メニューキー: 右クリックメニュー(移動・削除・ステータス変更など。変更できません)\n"
           + "割り当てできないキー: Ctrl+C/X/A/Z/Y(入力欄の標準操作)・Alt+F4・Tab・Enter など。"));

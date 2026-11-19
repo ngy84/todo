@@ -10,10 +10,10 @@ try {
     # 準備: グループ G1(既定のセクション「未分類」)+ セクション「仕事」、他グループ G2
     Add-Group "G1"
     Add-Section "G1" "仕事"
-    Select-Section "未分類" 0; Add-Task "U1"
+    Select-Section "未分類" 1; Add-Task "U1"   # 0 は既定のグループ「マイタスク」の未分類
     Select-Section "仕事" 0;   Add-Task "W1"; Add-Task "W2"
     Add-Group "G2"
-    Select-Section "未分類" 1; Add-Task "OTHER"
+    Select-Section "未分類" 2; Add-Task "OTHER"
 
     # ── グループを選択 ──
     $g1 = Find-TreeItem "G1"; Click-El $g1; Start-Sleep -Milliseconds 1200
@@ -46,8 +46,8 @@ try {
     Check "V-049j" ((Find-El -Name "未分類 (2)" -Timeout 2) -ne $null) "追加先は「未分類」セクション(見出しの件数が 1 → 2)"
 
     # 「未分類」が無いグループへの追加 → 自動作成
-    Select-Section "未分類" 0
-    $tree = Find-TreeItem "未分類" 0; Click-El $tree -Right; Start-Sleep -Milliseconds 400
+    Select-Section "未分類" 1
+    $tree = Find-TreeItem "未分類" 1; Click-El $tree -Right; Start-Sleep -Milliseconds 400
     Click-MenuItem "削除"; Start-Sleep -Milliseconds 600
     $d = Find-El -Name "削除" -Type $CT::Button -Timeout 2; if ($d) { Invoke-El $d }; Start-Sleep -Milliseconds 1000
     $g1 = Find-TreeItem "G1"; Click-El $g1; Start-Sleep -Milliseconds 1000

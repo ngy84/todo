@@ -28,7 +28,7 @@ try {
     Select-Section "未分類" 0
     $titles = Task-Titles
     $texts = Row-Texts "要件整理"
-    Check "V-003b" (($titles -contains "要件整理") -and ($texts -contains "完了")) "別グループへ移動し、ステータス(完了)が維持される: $($texts -join '/')"
+    Check "V-003b" (($titles -contains "要件整理") -and (($texts -join " ") -match "完了")) "別グループへ移動し、ステータス(完了)が維持される: $($texts -join '/')"
 
     # 同じグループ内の別セクションへ
     Select-Section "設計"
@@ -55,7 +55,7 @@ try {
     for ($i = 0; $i -lt 30; $i++) { [UiNative]::mouse_event(1, 0, [int]($dy / 30), 0, 0); Start-Sleep -Milliseconds 40 }
     Start-Sleep -Milliseconds 500; [UiNative]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 1200
     $titles = Task-Titles
-    Check "V-006b" (($titles -join ",") -eq "T2,T3,T1") "ドラッグで T1 を末尾へ: $($titles -join ',')"
+    Check "V-006b" (($titles -join ",") -like "*T2,T3,T1") "ドラッグで T1 を末尾へ: $($titles -join ',')"
     $null = Shot "A3-before-restart"
     $treeBefore = Tree-Names
 

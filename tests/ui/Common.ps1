@@ -51,11 +51,19 @@ function Add-Task([string]$title) {
 }
 
 # タスク一覧のタスク名(表示中のもの)
-function Task-Titles {
+# タスクの行(ListViewItem)を列挙する。見出し付き(グループ化)の一覧では、行が見出し(GroupItem)の中に入れ子になるため、
+# 直下の子ではなく子孫から ListViewItem を探す(見出しは ListViewHeaderItem なので含まれない)。
+function Task-Rows {
     $list = Find-El -Id "TaskList" -Timeout 2
     if (-not $list) { return @() }
+    $rows = @($list.FindAll($TS::Descendants, (New-Object $PC ($AE::ClassNameProperty), "ListViewItem")))
+    if ($rows.Count -eq 0) { $rows = @($list.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) }
+    return $rows
+}
+
+function Task-Titles {
     $names = @()
-    foreach ($row in $list.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+    foreach ($row in (Task-Rows)) {
         # 行の最初のテキスト = タイトル
         $t = $row.FindFirst($TS::Descendants, (Cond-Type $CT::Text))
         if ($t) { $names += $t.Current.Name }
@@ -64,8 +72,7 @@ function Task-Titles {
 }
 
 function Find-TaskRow([string]$title) {
-    $list = Find-El -Id "TaskList" -Timeout 2
-    foreach ($row in $list.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+    foreach ($row in (Task-Rows)) {
         $t = $row.FindFirst($TS::Descendants, (Cond-Type $CT::Text))
         if ($t -and $t.Current.Name -eq $title) { return $row }
     }
@@ -162,4 +169,22 @@ function Set-ClipboardFiles([string[]]$paths) {
 function Set-ClipboardImage([string]$pngPath) {
     $cmd = "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; `$i = [System.Drawing.Image]::FromFile('$pngPath'); [System.Windows.Forms.Clipboard]::SetDataObject((New-Object System.Windows.Forms.DataObject([System.Windows.Forms.DataFormats]::Bitmap, `$i)), `$true)"
     & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -STA -Command $cmd
+}
+
+# トグルボタン(「セクション別」など)を、指定の状態(ON / OFF)にする。既定の状態が変わっても動くように、押す前に現在の状態を読む
+function Set-ToggleState([string]$name, [bool]$on) {
+    $el = Find-El -Name $name -Timeout 3
+    $state = $el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+    $isOn = $state -eq [System.Windows.Automation.ToggleState]::On
+    if ($isOn -ne $on) { Click-El $el; Start-Sleep -Milliseconds 1200 }
+}
+
+# 添付のテストに使うファイル(att-src\many\f01.txt〜f51.txt。51 件で上限 50 件の案内を確かめる)が無ければ作る
+function Ensure-ManyFiles {
+    $many = Join-Path $script:Scratch "att-src\many"
+    New-Item -ItemType Directory -Force $many | Out-Null
+    foreach ($i in 1..51) {
+        $f = Join-Path $many ("f{0:00}.txt" -f $i)
+        if (-not (Test-Path $f)) { Set-Content -LiteralPath $f -Value "テスト用のファイル $i" -Encoding utf8 }
+    }
 }

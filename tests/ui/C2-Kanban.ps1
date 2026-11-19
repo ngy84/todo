@@ -50,6 +50,7 @@ try {
     Drag-Card "K3" $colX $target
     $y3 = (Center (Card "K3"))[1]; $y4 = (Center (Card "K4"))[1]
     $order1 = if ($y3 -lt $y4) { "K3,K4" } else { "K4,K3" }
+    # 注: 相対移動のドラッグはポインター加速でずれることがある。同じ列内の並べ替えは C4-KanbanDrag.ps1(絶対座標)で確かめる(V-014b)
     Check "V-014a" ($order0 -ne $order1) "同じ列内でカードを並べ替えられる: $order0 → $order1"
     $null = Shot "C2-after-drag"
 
@@ -65,21 +66,23 @@ try {
     }
 
     # ── セクション別レーン ──
-    Click-El (Find-El -Name "セクション別に表示"); Start-Sleep -Milliseconds 1500
+    Set-ToggleState "セクション別に表示" $true     # 既定は ON(一覧とかんばんで共有)。OFF にされていても ON にする
     Check "V-015a" ((Has-TextLike "未分類*(*)" 3) -and (Has-TextLike "S2*(*)" 3)) "セクションごとのレーンが表示される"
     $null = Shot "C2-swimlane"
-    Click-El (Find-El -Name "セクション別に表示"); Start-Sleep -Milliseconds 1200
+    Set-ToggleState "セクション別に表示" $false
+    Check "V-015b" (-not (Has-TextLike "S2*(*)" 1)) "「セクション別」を OFF にするとレーンが消える"
+    Set-ToggleState "セクション別に表示" $true
 
     # ── リストへ戻して、状態が一覧に反映されていること + 再起動後の保持(V-013) ──
     Click-El (Find-El -Name "かんばん表示"); Start-Sleep -Milliseconds 1200
     Select-Section "未分類" 0
     $k1 = Row-Texts "K1"; $k2 = Row-Texts "K2"
-    Check "V-013h" (($k1 -contains "進行中") -and ($k2 -contains "完了")) "リストにもステータスが反映される: K1=$($k1 -join '/') K2=$($k2 -join '/')"
+    Check "V-013h" ((($k1 -join " ") -match "進行中") -and (($k2 -join " ") -match "完了")) "リストにもステータスが反映される: K1=$($k1 -join '/') K2=$($k2 -join '/')"
     Stop-TestApp; Start-Sleep -Milliseconds 800
     $null = Start-TestApp -Name c
     Select-Section "未分類" 0
     $k1 = Row-Texts "K1"; $k2 = Row-Texts "K2"
-    Check "V-013i" (($k1 -contains "進行中") -and ($k2 -contains "完了")) "再起動後もステータスが保持される: K1=$($k1 -join '/') K2=$($k2 -join '/')"
+    Check "V-013i" ((($k1 -join " ") -match "進行中") -and (($k2 -join " ") -match "完了")) "再起動後もステータスが保持される: K1=$($k1 -join '/') K2=$($k2 -join '/')"
 }
 catch { Check "C2-script-error" $false $_.Exception.Message; $null = Shot "C2-error" }
 $script:Results | Set-Content (Join-Path $script:Scratch "results-C2.txt")

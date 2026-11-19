@@ -18,6 +18,7 @@ function Open-Explorer([string]$folder) {
     throw "Explorer の窓が開きません"
 }
 
+Ensure-ManyFiles   # f01〜f51(無いとドロップしても「ファイルが見つかりません」になる)
 try {
     Focus-App
     Select-Section "未分類" 0

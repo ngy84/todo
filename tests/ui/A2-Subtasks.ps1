@@ -19,7 +19,7 @@ try {
     if ($item) { Click-El $item } else { Click-El $inProgress }
     Start-Sleep -Milliseconds 700
     $texts = Row-Texts "要件整理"
-    Check "A-status-change" ($texts -contains "進行中") "ステータス変更が一覧に反映される: $($texts -join '/')"
+    Check "A-status-change" (($texts -join " ") -match "進行中") "ステータス変更が一覧に反映される: $($texts -join '/')"
 
     # サブタスク追加・進捗(V-004)
     $sub = Find-El -Id "SubtaskAddBox"
@@ -31,7 +31,7 @@ try {
     Click-El $subChecks[0]
     Start-Sleep -Milliseconds 700
     $texts = Row-Texts "要件整理"
-    Check "V-004b" ($texts -contains "1/2") "サブタスク 1 件完了で進捗 1/2: $($texts -join '/')"
+    Check "V-004b" (($texts -join " ") -match "1/2") "サブタスク 1 件完了で進捗 1/2: $($texts -join '/')"
 
     # サブタスクに期限・タグ・通知などの入力欄がない(V-004): サブタスク行には CheckBox・Edit(タイトル)・削除ボタンのみ
     $firstRow = $subList.FindFirst($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)
@@ -48,7 +48,7 @@ try {
     Press-Dialog "キャンセル"
     Start-Sleep -Milliseconds 700
     $texts = Row-Texts "要件整理"
-    Check "V-005b" (($texts -notcontains "完了") -and ($texts -contains "2/2")) "キャンセルすると親は未完了のまま(進捗 2/2): $($texts -join '/')"
+    Check "V-005b" ((($texts -join " ") -notmatch "完了") -and (($texts -join " ") -match "2/2")) "キャンセルすると親は未完了のまま(進捗 2/2): $($texts -join '/')"
 
     # もう一度: サブタスクを外して付け直し → 「完了にする」で親が完了
     Click-El $subChecks[1]; Start-Sleep -Milliseconds 700
@@ -56,7 +56,7 @@ try {
     if (Find-El -Name "完了にする" -Type $CT::Button -Timeout 3) { Press-Dialog "完了にする" }
     Start-Sleep -Milliseconds 800
     $texts = Row-Texts "要件整理"
-    Check "V-005c" ($texts -contains "完了") "『完了にする』で親が完了になる: $($texts -join '/')"
+    Check "V-005c" (($texts -join " ") -match "完了") "『完了にする』で親が完了になる: $($texts -join '/')"
     $null = Shot "A2-done"
 }
 catch { Check "A2-script-error" $false $_.Exception.Message; $null = Shot "A2-error" }

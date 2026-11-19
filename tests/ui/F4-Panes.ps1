@@ -11,11 +11,12 @@ try {
     $null = Start-TestApp -Name i -Fresh
     Focus-App
     Select-Section "未分類" 0
+    # タスクを追加すると、その(最後に追加した)タスクが選択されて詳細が出る。タスク未選択の状態は、追加の前に確認する
+    Check "V-080a" (-not (Detail-Visible)) "タスクを選択していないときは詳細ペインを出さない(中央が広い)"
+    $wNone = List-Width
     Add-Task "P1"; Add-Task "P2"
 
     # ── 詳細ペイン ──
-    Check "V-080a" (-not (Detail-Visible)) "タスクを選択していないときは詳細ペインを出さない(中央が広い)"
-    $wNone = List-Width
     Select-Task "P1"; Start-Sleep -Milliseconds 800
     Check "V-080b" (Detail-Visible) "タスクを選択すると詳細ペインが表示される"
     $wOpen = List-Width
@@ -50,11 +51,12 @@ try {
     Check "V-080n" ((Header-Text) -like "*すべて*") "レールの「すべて」でビューを切り替えられる"
 
     # 両方の状態が再起動後も保たれる(詳細は開いた状態、ナビは折りたたみ)
+    Select-Task "P1"; Start-Sleep -Milliseconds 800   # タスクを選んでいないと詳細ペインは出ないため、選んでから閉じる
     Invoke-El (Find-El -Name "詳細を閉じる" -Type $CT::Button -Timeout 2) 2>$null
     Stop-TestApp; Start-Sleep -Milliseconds 500
     $null = Start-TestApp -Name i; Focus-App; Start-Sleep -Milliseconds 1800
     Check "V-080o" (Rail-Visible) "再起動後も左ナビは折りたたまれたまま"
-    Select-View "すべて"; Start-Sleep -Milliseconds 600
+    Invoke-El (Find-El -Name "すべて" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 800   # 左ナビはレールなので、レールのボタンで切り替える
     Select-Task "P1"; Start-Sleep -Milliseconds 800
     Check "V-080p" (-not (Detail-Visible)) "再起動後も詳細ペインは閉じたまま"
 

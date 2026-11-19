@@ -7,6 +7,7 @@ try {
     $null = Start-TestApp -Name c
     Select-Section "未分類" 0
     Click-El (Find-El -Name "かんばん表示"); Start-Sleep -Milliseconds 1500
+    Set-ToggleState "セクション別に表示" $false   # 「セクション別」の既定は ON(一覧とかんばんで共有)。カードの所属表示を見るため OFF にする
     $null = Shot "C3-board"
 
     # 3 列すべてがボードの表示領域(中央ペイン)に収まる
@@ -26,10 +27,10 @@ try {
     Click-El (Find-El -Name "かんばん表示"); Start-Sleep -Milliseconds 1200
     Select-Section "未分類" 0
     $k2 = Row-Texts "K2"
-    Check "V-013h" ($k2 -contains "完了") "リストにもステータスが反映される: K2=$($k2 -join '/')"
+    Check "V-013h" (($k2 -join " ") -match "完了") "リストにもステータスが反映される: K2=$($k2 -join '/')"
     Stop-TestApp; Start-Sleep -Milliseconds 800
     $null = Start-TestApp -Name c
     Select-Section "未分類" 0
-    Check "V-013i" ((Row-Texts "K2") -contains "完了") "再起動後もステータスが保持される"
+    Check "V-013i" (((Row-Texts "K2") -join " ") -match "完了") "再起動後もステータスが保持される"
 }
 catch { Check "C3-script-error" $false $_.Exception.Message; $null = Shot "C3-error" }

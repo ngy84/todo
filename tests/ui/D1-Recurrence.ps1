@@ -6,7 +6,7 @@ function Open-Recurrence { Invoke-El (Find-El -Name "繰り返しを設定"); St
 
 function Set-Recurrence-Daily([int]$interval = 1) {
     Open-Recurrence
-    if ($interval -ne 1) { Set-Text (Find-El -Name "間隔" -Type $CT::Edit) "$interval"; Start-Sleep -Milliseconds 500 }
+    if ($interval -ne 1) { Set-Text (Num-Edit "間隔") "$interval"; Start-Sleep -Milliseconds 500 }
 }
 
 function Complete-Task([string]$title, [int]$Index = 0) {
@@ -49,7 +49,9 @@ try {
     $null = Shot "D1-dialog"
     Check "V-034a" ((Visible-Contains "の次は 2026/11/20") -and (Visible-Contains "毎日")) "設定ダイアログに説明と『期限の次は…』のプレビューが出る"
     Press-Dialog "保存"; Start-Sleep -Milliseconds 1000
-    Check "V-034b" ((Visible-Contains "毎日") -and ((Rows-Of "R1")[0] -like "*↻*")) "保存すると詳細に『毎日』、一覧に ↻ が付く: $((Rows-Of 'R1') -join ' ; ')"
+    $null = Shot "D1-after-save"
+    Check "V-034b1" (Visible-Contains "毎日") "保存すると詳細に『毎日』が出る"
+    $r1rows = @(Rows-Of "R1"); Check "V-034b2" ((@($r1rows | Where-Object { $_ -like "*↻*" }).Count -ge 1)) "保存すると一覧に ↻ が付く: $($r1rows -join ' ; ')"
 
     # ── V-034: 完了すると次回が生成される(履歴が残る) ──
     Complete-Task "R1"
@@ -91,7 +93,7 @@ try {
     Select-Task "R3"; Start-Sleep -Milliseconds 800
     Pick-Date "期限の日付" 10
     Open-Recurrence
-    Set-Text (Find-El -Name "間隔" -Type $CT::Edit) "7"; Start-Sleep -Milliseconds 400
+    Set-Text (Num-Edit "間隔") "7"; Start-Sleep -Milliseconds 400
     Pick-ComboItem (Find-El -Name "次回の期限の決め方" -Type $CT::ComboBox) "完了日基準"
     Check "V-033a" (Visible-Contains "7日ごと") "プレビューに『7日ごと・完了日基準』が出る"
     Press-Dialog "保存"; Start-Sleep -Milliseconds 900
@@ -104,7 +106,7 @@ try {
     Pick-Date "期限の日付" 19
     Open-Recurrence
     Pick-ComboItem (Find-El -Name "終了条件" -Type $CT::ComboBox) "回数で終了"
-    Set-Text (Find-El -Name "終了までの回数" -Type $CT::Edit) "2"; Start-Sleep -Milliseconds 400
+    Set-Text (Num-Edit "終了までの回数") "2"; Start-Sleep -Milliseconds 400
     Press-Dialog "保存"; Start-Sleep -Milliseconds 900
     Complete-Task "R4"                     # 2 回目を生成
     $rows = Rows-Of "R4"

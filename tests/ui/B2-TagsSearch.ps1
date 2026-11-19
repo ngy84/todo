@@ -92,7 +92,7 @@ try {
     Check "A-hidedone-on" ((Task-Titles) -notcontains "買い物") "完了を隠す ON で完了タスクが消える: $((Task-Titles) -join ',')"
     Click-El (Find-El -Id "HideDoneToggle"); Start-Sleep -Milliseconds 1000
     $texts = Row-Texts "買い物"
-    Check "A-hidedone-off" (((Task-Titles) -contains "買い物") -and ($texts -contains "完了")) "OFF で戻り、完了表示(打ち消し線のタスク): $($texts -join '/')"
+    Check "A-hidedone-off" (((Task-Titles) -contains "買い物") -and (($texts -join " ") -match "完了")) "OFF で戻り、完了表示(打ち消し線のタスク): $($texts -join '/')"
     $null = Shot "B2-final"
 }
 catch { Check "B2-script-error" $false $_.Exception.Message; $null = Shot "B2-error" }

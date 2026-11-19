@@ -58,7 +58,7 @@ try {
     # タスクを「レビュー中」にしてから、そのステータスを削除する(V-012)
     Select-Task "K1"; Start-Sleep -Milliseconds 800
     Pick-ComboItem (Find-El -Id "StatusCombo") "レビュー中"
-    Check "V-011e" ((Row-Texts "K1") -contains "レビュー中") "変更したステータス名が詳細のコンボ・一覧に反映される: $((Row-Texts 'K1') -join '/')"
+    Check "V-011e" (((Row-Texts "K1") -join " ") -match "レビュー中") "変更したステータス名が詳細のコンボ・一覧に反映される: $((Row-Texts 'K1') -join '/')"
 
     Open-StatusDialog
     $deleteButtons = @(Find-All $CT::Button | Where-Object { $_.Current.Name -eq "削除" })
@@ -73,7 +73,7 @@ try {
     Check "V-012b" (($rows -join ",") -eq "未着手,進行中,完了") "ステータスが削除される: $($rows -join ',')"
     Press-Dialog "閉じる"
     Start-Sleep -Milliseconds 800
-    Check "V-012c" ((Row-Texts "K1") -contains "未着手") "そのステータスのタスクは移行先へ移る: $((Row-Texts 'K1') -join '/')"
+    Check "V-012c" (((Row-Texts "K1") -join " ") -match "未着手") "そのステータスのタスクは移行先へ移る: $((Row-Texts 'K1') -join '/')"
     $null = Shot "C1-final"
 }
 catch { Check "C1-script-error" $false $_.Exception.Message; $null = Shot "C1-error" }

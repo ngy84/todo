@@ -99,15 +99,19 @@ public sealed partial class MainWindow
 
         if (view.Contains(StandardDataFormats.StorageItems))
         {
-            var items = await view.GetStorageItemsAsync();
-            // ドロップでも 16 件で切れるため、生の FileDrop(DROPFILES)から全件のパスを読む
+            // ドロップは、生の FileDrop(DROPFILES)のパス一覧を先に使う。GetStorageItemsAsync は、多数のファイルでは
+            // 先頭 16 件に切れ、1 件ずつ StorageFile を作るため遅く、その間にドラッグ元が閉じると COMException になる
+            // (画面操作テストで、20 ファイルのドロップがアプリの異常終了につながることが分かった)
             var dropPaths = await TryReadFileDropPathsAsync(view);
-            if (dropPaths.Count > items.Count)
+            if (dropPaths.Count > 0)
             {
-                var dropErrors = await VM.AddAttachmentsAsync(dropPaths);
+                var dropErrors = await VM.AddAttachmentsAsync(dropPaths);   // フォルダは「フォルダは添付できません」と案内される
                 if (dropErrors.Count > 0) await ShowMessageAsync(string.Join("\n", dropErrors));
                 return;
             }
+
+            // FileDrop が無いとき(仮想ファイルなど)は、WinRT の StorageItems で代替する
+            var items = await view.GetStorageItemsAsync();
             var files = items.OfType<StorageFile>().ToList();
             if (files.Count > 0)
             {

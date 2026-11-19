@@ -38,6 +38,7 @@ function Drag-From-Source([string[]]$files, [string]$taskTitle) {
     finally { if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force } }   # 自分で起動したドラッグ元だけ終了する
 }
 
+Ensure-ManyFiles   # f01〜f51(無いとドロップしても「ファイルが見つかりません」になる)
 try {
     Focus-App
     Select-Section "未分類" 0

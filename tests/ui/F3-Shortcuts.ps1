@@ -5,10 +5,29 @@
 
 function Open-Settings { Click-El (Find-El -Name "設定" -Type $CT::Button); Start-Sleep -Milliseconds 900 }
 function Close-Settings { Press-Dialog "閉じる"; Start-Sleep -Milliseconds 700 }
+# 設定画面の下の方にあるボタンは画面外(オフスクリーン)になる。フォーカスすると画面内へスクロールされるので、
+# フォーカスして Enter で「キーを押してください」の状態にしてから、割り当てるキーを送る
+function Find-Btn([string]$name) {
+    return @(Find-All $CT::Button | Where-Object { $_.Current.Name -eq $name })[0]
+}
+# ダイアログの内容が長くて見えていないボタンは、UI オートメーションの要素として出てこない。縦スクロールバーの「大きく進む」で下へ送って探す
+function Find-Btn-Scrolling([string]$name) {
+    for ($i = 0; $i -lt 8; $i++) {
+        $b = Find-Btn $name
+        if ($b) { return $b }
+        $more = Find-El -Name "垂直方向に大きく進む" -Timeout 0.5
+        if (-not $more) { break }
+        try { Invoke-El $more } catch {}
+        Start-Sleep -Milliseconds 400
+    }
+    return $null
+}
 function Capture([string]$label, [string]$currentChord, [string]$keys) {
-    $b = Find-El -Name ($label + "のキー: " + $currentChord) -Type $CT::Button -Timeout 3
-    Click-El $b; Start-Sleep -Milliseconds 400
-    [System.Windows.Forms.SendKeys]::SendWait($keys); Start-Sleep -Milliseconds 700
+    $b = Find-Btn-Scrolling ($label + "のキー: " + $currentChord)
+    if (-not $b) { throw "ボタンが見つかりません: $label $currentChord" }
+    $b.SetFocus(); Start-Sleep -Milliseconds 500
+    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep -Milliseconds 500
+    [System.Windows.Forms.SendKeys]::SendWait($keys); Start-Sleep -Milliseconds 800
 }
 function Focused-Name { return ([System.Windows.Automation.AutomationElement]::FocusedElement).Current.Name }
 
@@ -68,7 +87,10 @@ try {
 
     # ── すべて既定に戻す ──
     Open-Settings
-    Invoke-El (Find-El -Name "すべて既定に戻す" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 700
+    $all = Find-Btn-Scrolling "すべて既定に戻す"
+    if (-not $all) { throw "「すべて既定に戻す」が見つかりません" }
+    $all.SetFocus(); Start-Sleep -Milliseconds 400
+    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep -Milliseconds 800
     $names = @(Find-All $CT::Button | ForEach-Object { $_.Current.Name } | Where-Object { $_ -like "*のキー: *" })
     Check "V-079l" (($names -contains "タスクを削除(一覧にフォーカス)のキー: Delete") -and ($names -contains "新しいタスク(追加欄へ移動)のキー: Ctrl+N")) "「すべて既定に戻す」で全コマンドが既定に戻る"
     $null = Shot "F3-shortcuts"

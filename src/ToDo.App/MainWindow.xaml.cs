@@ -60,6 +60,13 @@ public sealed partial class MainWindow : Window
     {
         try { await action(); return true; }
         catch (TodoRuleException ex) { await ShowMessageAsync(ex.Message); return false; }
+        // ファイル・クリップボード・ドロップの読み取りで起きる例外(ドラッグ元が先に閉じた、ファイルが使用中 など)で、アプリが異常終了しないようにする
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException)
+        {
+            AppLog.Error("操作を完了できませんでした", ex);
+            await ShowMessageAsync("ファイルを読み取れなかったため、操作を完了できませんでした。もう一度お試しください。");
+            return false;
+        }
     }
 
     private async Task ShowMessageAsync(string message)

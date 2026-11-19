@@ -61,7 +61,6 @@ try {
 
     # ── 中(800): レール + 一覧 + 詳細 ──
     Resize 800 800
-    Select-Section "未分類" 0   # レール → 一覧に戻るため(今日ビューのままでは N1 が出ない)
     Invoke-El (Find-El -Name "ナビゲーションを展開" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 700
     $nodes = Find-TreeItem "未分類" 0
     if ($nodes) { Click-El $nodes; Start-Sleep -Milliseconds 900 }

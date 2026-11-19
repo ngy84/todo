@@ -36,9 +36,8 @@ try {
     Select-Section "未分類" 0
     Click-El (Row-Button "会議準備" "フラグ")
     Start-Sleep -Milliseconds 700
-    $glyph = (Row-Button "会議準備" "フラグ").FindFirst($TS::Descendants, (Cond-Type $CT::Text))
-    $off = (Row-Button "買い物" "フラグ").FindFirst($TS::Descendants, (Cond-Type $CT::Text))
-    Check "V-042a" ($glyph.Current.Name -ne $off.Current.Name) "行のフラグをワンクリックで切り替え(⚑ と ⚐ が区別される)"
+    # フラグのボタンの ⚑ / ⚐ は UI オートメーションの文字として読めないため、「フラグ付き」ビューの件数で確かめる
+    Check "V-042a" ((View-Label "フラグ付き") -like "*(1)*") "行のフラグをワンクリックで切り替え(フラグ付きビューの件数が 1 になる): $(View-Label 'フラグ付き')"
     Select-View "フラグ付き"
     Check "V-042b" ((Task-Titles) -join "," -eq "会議準備") "フラグ付きビューにだけ表示される: $((Task-Titles) -join ',')"
     # 詳細ペインのフラグ切替でも解除できる

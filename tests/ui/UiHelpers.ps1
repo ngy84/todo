@@ -156,6 +156,37 @@ function Center($el) {
     return @([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
 }
 
+# マウスを実際の移動として動かす(絶対座標の mouse_event)。SetCursorPos はカーソルを動かすだけでポインターのイベントを
+# 発生させないため、ホバー(PointerEntered / PointerMoved / PointerExited)を確かめるときはこちらを使う。
+function Move-Mouse([int]$x, [int]$y) {
+    $w = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width
+    $h = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height
+    $ax = [int][Math]::Round($x * 65535.0 / ($w - 1)); $ay = [int][Math]::Round($y * 65535.0 / ($h - 1))
+    [UiNative]::mouse_event(0x8001, $ax, $ay, 0, 0)     # MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE
+    Start-Sleep -Milliseconds 120
+}
+# 現在位置から目的地まで、少しずつ動かす(窓の外へ出る動きなどを再現する)
+function Move-Mouse-Smooth([int]$x, [int]$y, [int]$steps = 12) {
+    $cur = [System.Windows.Forms.Cursor]::Position
+    for ($i = 1; $i -le $steps; $i++) {
+        Move-Mouse ([int]($cur.X + ($x - $cur.X) * $i / $steps)) ([int]($cur.Y + ($y - $cur.Y) * $i / $steps))
+    }
+}
+# 画面の 1 画素の色(RGB)。要素の見た目(「…」が出ているか)を画素の差で判定するときに使う
+function Pixel-At([int]$x, [int]$y) {
+    Add-Type -AssemblyName System.Drawing
+    $bmp = New-Object System.Drawing.Bitmap 1, 1
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($x, $y, 0, 0, (New-Object System.Drawing.Size 1, 1))
+    $c = $bmp.GetPixel(0, 0); $g.Dispose(); $bmp.Dispose()
+    return @($c.R, $c.G, $c.B)
+}
+# 2 点の色が違うか(各チャンネルの差の最大が しきい値 より大きい)
+function Pixels-Differ($a, $b, [int]$threshold = 10) {
+    $d = 0; for ($i = 0; $i -lt 3; $i++) { $d = [Math]::Max($d, [Math]::Abs($a[$i] - $b[$i])) }
+    return $d -gt $threshold
+}
+
 function Mouse-Click([int]$x, [int]$y, [switch]$Right, [switch]$Double) {
     [UiNative]::SetCursorPos($x, $y) | Out-Null
     Start-Sleep -Milliseconds 250

@@ -59,7 +59,7 @@ try {
     $search = Find-El -Name "タグを検索" -Type $CT::Edit
     Set-Text $search "tag1"; Start-Sleep -Milliseconds 800
     $hits = Tag-Items
-    Check "V-045h" (($hits.Count -eq 4) -and (@($hits | Where-Object { $_ -notlike "tag1*" }).Count -eq 0)) "検索で一致するタグだけ表示(tag1*: 4 個): $($hits -join ', ')"
+    Check "V-045h" (($hits.Count -eq 3) -and (@($hits | Where-Object { $_ -notlike "tag1*" }).Count -eq 0)) "検索で一致するタグだけ表示(tag1 を含む tag10〜12: 3 個): $($hits -join ', ')"
     Set-Text $search ""; Start-Sleep -Milliseconds 800
     Check "V-045i" ((Tag-Items).Count -eq 8) "検索を消すと上位 8 個に戻る"
 

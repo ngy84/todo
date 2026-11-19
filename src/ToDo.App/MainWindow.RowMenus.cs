@@ -160,8 +160,10 @@ public sealed partial class MainWindow
 
     private void List_PointerExited(object sender, PointerRoutedEventArgs e)
     {
-        // 一覧の中の子要素から子要素へ移っただけ(子の Exited が一覧へ伝わってくる)なら何もしない
-        if (sender is FrameworkElement list && IsPointerInside(e, list)) return;
+        // 一覧の中の子要素から子要素へ移っただけ(子の Exited が一覧へ伝わってくる)なら何もしない。
+        // ただし、窓の外へ出たときの退出イベントは、最後に内側にいたときの座標を報告するため、イベントの座標だけでは判定できない。
+        // 実際のカーソル位置でも確かめる(画面操作テストで、窓の外へ出ても「…」が残ることが分かった)
+        if (sender is FrameworkElement list && IsPointerInside(e, list) && !CursorIsOutside(list)) return;
         SetHoverRow(null);
     }
 
@@ -173,6 +175,15 @@ public sealed partial class MainWindow
             SetMoreOpacity(old, 0);
         _hoverRow = row;
         if (row != null && FindMoreButton(row) is { } button) SetMoreOpacity(button, 1);
+    }
+
+    /// <summary>実際のマウスカーソルが、要素の外(または窓の外)にあるか。</summary>
+    private bool CursorIsOutside(FrameworkElement element)
+    {
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        if (!ToDo.App.Native.CursorPosition.TryGetClientDip(hwnd, Root.XamlRoot.RasterizationScale, out var x, out var y)) return false;
+        var bounds = element.TransformToVisual(Root).TransformBounds(new Windows.Foundation.Rect(0, 0, element.ActualWidth, element.ActualHeight));
+        return x < bounds.X || x >= bounds.X + bounds.Width || y < bounds.Y || y >= bounds.Y + bounds.Height;
     }
 
     private static bool IsPointerInside(PointerRoutedEventArgs e, FrameworkElement element)

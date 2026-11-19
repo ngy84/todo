@@ -38,7 +38,8 @@ try {
         Set-Text $edit (Join-Path $src "note.txt")
         Start-Sleep -Milliseconds 500
         $open = $picker.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition((Cond-Name "開く(O)"), (Cond-Type $CT::Button))))
-        Invoke-El $open
+        if ($open) { Invoke-El $open }
+        else { $edit.SetFocus(); Start-Sleep -Milliseconds 300; [System.Windows.Forms.SendKeys]::SendWait("{ENTER}") }   # 「開く」ボタンが UI オートメーションで見つからない環境では、Enter で確定する
         Start-Sleep -Milliseconds 3000
     }
     Focus-App

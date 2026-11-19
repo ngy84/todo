@@ -1,4 +1,4 @@
-# グループ D(続き): 完了日基準・回数終了・設定の変更・解除(V-032・V-033・V-038)。D1-Recurrence.ps1 に続けて操作する。
+# グループ D(続き): 設定の変更・解除(V-038)。完了日基準・回数終了(V-032・V-033)は D1 で確認する。D1-Recurrence.ps1 に続けて操作する。
 . "$PSScriptRoot\UiHelpers.ps1"
 . "$PSScriptRoot\Common.ps1"
 
@@ -18,7 +18,7 @@ function Complete-Row([string]$title, [string]$statusPart) {
     $list = Find-El -Id "TaskList"
     foreach ($row in $list.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
         $texts = @($row.FindAll($TS::Descendants, (Cond-Type $CT::Text)) | ForEach-Object { $_.Current.Name })
-        if ($texts.Count -gt 0 -and $texts[0] -eq $title -and ($texts -contains $statusPart)) {
+        if ($texts.Count -gt 0 -and $texts[0] -eq $title -and (($texts -join " ") -match [regex]::Escape($statusPart))) {
             Click-El ($row.FindFirst($TS::Descendants, (Cond-Type $CT::CheckBox))); Start-Sleep -Milliseconds 1300; return
         }
     }
@@ -29,38 +29,14 @@ function Select-Row([string]$title, [string]$statusPart) {
     $list = Find-El -Id "TaskList"
     foreach ($row in $list.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
         $texts = @($row.FindAll($TS::Descendants, (Cond-Type $CT::Text)) | ForEach-Object { $_.Current.Name })
-        if ($texts.Count -gt 0 -and $texts[0] -eq $title -and ($texts -contains $statusPart)) { Click-El $row; Start-Sleep -Milliseconds 1000; return }
+        if ($texts.Count -gt 0 -and $texts[0] -eq $title -and (($texts -join " ") -match [regex]::Escape($statusPart))) { Click-El $row; Start-Sleep -Milliseconds 1000; return }
     }
     throw "行 '$title'($statusPart) が見つかりません"
 }
 
 try {
     Focus-App
-    # ── V-033: 完了日基準(7 日ごと) ──
-    Select-Row "R3" "未着手"
-    Pick-Date "期限の日付" 10
-    Open-Recurrence
-    Set-Text (Num-Edit "間隔") "7"; Start-Sleep -Milliseconds 500
-    Pick-ComboItem (Find-El -Name "次回の期限の決め方" -Type $CT::ComboBox) "完了日基準"
-    Check "V-033a" (Visible-Contains "7日ごと・完了日基準") "プレビューに『7日ごと・完了日基準』: $((Get-VisibleTexts | Where-Object { $_ -like '*7日*' }) -join '/')"
-    Press-Dialog "保存"; Start-Sleep -Milliseconds 900
-    Complete-Row "R3" "未着手"
-    $rows = Rows-Of "R3"
-    Check "V-033b" (@($rows | Where-Object { $_ -like "*11/26*" -and $_ -like "*未着手*" }).Count -eq 1) "完了日(11/19)から 7 日後 = 11/26: $($rows -join ' ; ')"
-
-    # ── V-032: 回数で終了(2 回まで) ──
-    Select-Row "R4" "未着手"
-    Pick-Date "期限の日付" 19
-    Open-Recurrence
-    Pick-ComboItem (Find-El -Name "終了条件" -Type $CT::ComboBox) "回数で終了"
-    Set-Text (Num-Edit "終了までの回数") "2"; Start-Sleep -Milliseconds 500
-    Check "V-032a" (Visible-Contains "2回まで") "プレビューに『2回まで』"
-    Press-Dialog "保存"; Start-Sleep -Milliseconds 900
-    Complete-Row "R4" "未着手"
-    Check "V-032b" ((Rows-Of "R4").Count -eq 2) "1 回目の完了で 2 回目が生成される: $((Rows-Of 'R4').Count) 件"
-    Complete-Row "R4" "未着手"
-    Check "V-032c" ((Rows-Of "R4").Count -eq 2) "2 回で終了し、3 回目は生成されない: $((Rows-Of 'R4').Count) 件"
-    $null = Shot "D2-count"
+    # V-033(完了日基準)と V-032(回数で終了)は、D1-Recurrence.ps1 の後半で確認済み(D1 が R3・R4 を完了まで操作する)
 
     # ── V-038: 設定の変更(毎週・月曜) → 詳細の説明に反映 ──
     Select-Row "R1" "未着手"

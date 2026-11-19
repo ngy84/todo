@@ -58,7 +58,6 @@ public sealed partial class MainWindow
         NavRail.Visibility = PaneLayoutRules.IsNavRailVisible(_mode, navInline) ? Visibility.Visible : Visibility.Collapsed;
         // 狭いときは左のバーを出さず、ハンバーガーと設定のボタンだけを一覧の上部(見出しの左右)に出す
         var headerButtons = PaneLayoutRules.ShowNarrowHeaderButtons(_mode) ? Visibility.Visible : Visibility.Collapsed;
-        NarrowMenuButton.Visibility = headerButtons;
         NarrowSettingsButton.Visibility = headerButtons;
         NavFull.Visibility = navInline || navOverlay ? Visibility.Visible : Visibility.Collapsed;
         _navFullBackground ??= NavFull.Background;

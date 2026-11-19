@@ -25,7 +25,7 @@ public sealed partial class MainWindow
     internal ThemePreset ThemePresetValue => _themePreset;
 
     /// <summary>ライト / ダークのうち、いま使うほう(モードがシステムなら、システムの設定)。</summary>
-    internal static bool SystemIsDark() => Application.Current.RequestedTheme == ApplicationTheme.Dark;
+    internal bool SystemIsDark() => Root.ActualTheme == ElementTheme.Dark;   // モードがシステムのとき、Root.RequestedTheme は Default で、ActualTheme がシステムの設定に従う
 
     /// <summary>テーマを適用する(設定画面の選択で即時、起動時にも呼ぶ)。保存は呼び出し側。</summary>
     internal void ApplyTheme(ThemeMode mode, ThemePreset preset)
@@ -74,6 +74,7 @@ public sealed partial class MainWindow
         _navFullBackground = NavFull.Background;
         _detailBackground = DetailScroll.Background;
 
+        ApplyTitleBarTheme();
         ConfigureFadeBrushes();
         ApplyPaneLayout();
     }

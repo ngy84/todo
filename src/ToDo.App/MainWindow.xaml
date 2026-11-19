@@ -29,6 +29,31 @@
             </LinearGradientBrush>
             <!-- 「…」ボタンの背景(行の上に薄い角丸の背景) -->
             <SolidColorBrush x:Key="MoreRestBrush" Color="#1A000000" />        </Grid.Resources>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 独自のタイトルバー(テーマに合わせて色を変える。MainWindow.TitleBar.cs)。左上にハンバーガー(左ナビの開閉)、
+             中央はドラッグ領域(SetTitleBar)、右はシステムのウィンドウ操作ボタンの分だけ空ける -->
+        <Grid x:Name="TitleBarGrid" Grid.Row="0" Height="32" Canvas.ZIndex="30">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="TitleBarRightInset" Width="0" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="NavToggleButton" Grid.Column="0" Width="32" Height="32" Padding="0" Margin="12,0,0,0" CornerRadius="6"
+                    Click="NavToggle_Click"
+                    AutomationProperties.Name="ナビゲーションの開閉" ToolTipService.ToolTip="ナビゲーションの開閉">
+                <FontIcon Glyph="&#xE700;" FontSize="16" />
+            </Button>
+            <Grid x:Name="TitleDragRegion" Grid.Column="1" Background="Transparent">
+                <TextBlock x:Name="TitleBarText" Text="ToDo" VerticalAlignment="Center" Margin="8,0,0,0"
+                           Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" IsHitTestVisible="False" />
+            </Grid>
+        </Grid>
+
+        <Grid x:Name="ContentGrid" Grid.Row="1">
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="NavColumn" Width="260" />
             <ColumnDefinition Width="*" MinWidth="240" />
@@ -51,12 +76,6 @@
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Spacing="4">
-                <!-- 開閉トグル: 展開時・折りたたみ時で同じ位置(左上)・同じアイコン(D-023) -->
-                <Button x:Name="NavCollapseButton" Click="NavCollapse_Click" Width="40" Height="40" Padding="0"
-                        HorizontalAlignment="Left" AutomationProperties.Name="ナビゲーションを折りたたむ"
-                        ToolTipService.ToolTip="ナビゲーションを折りたたむ">
-                    <FontIcon Glyph="&#xE700;" FontSize="16" />
-                </Button>
                 <ListView x:Name="SmartViewList" ItemsSource="{x:Bind VM.SmartViews}"
                           SelectionMode="Single" SelectionChanged="SmartViewList_SelectionChanged"
                           AutomationProperties.Name="ビュー">
@@ -198,28 +217,24 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <StackPanel x:Name="NavRailViews" Spacing="4">
-                <Button Click="NavExpand_Click" Width="40" Height="40" Padding="0"
-                        AutomationProperties.Name="ナビゲーションを展開" ToolTipService.ToolTip="ナビゲーションを展開">
-                    <FontIcon Glyph="&#xE700;" FontSize="16" />
-                </Button>
-                <Button Tag="0" Click="NavRailView_Click" Width="40" Height="40" Padding="0"
+                <Button Tag="0" Click="NavRailView_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center"
                         AutomationProperties.Name="今日" ToolTipService.ToolTip="今日">
                     <FontIcon Glyph="&#xE787;" FontSize="16" />
                 </Button>
-                <Button Tag="1" Click="NavRailView_Click" Width="40" Height="40" Padding="0"
+                <Button Tag="1" Click="NavRailView_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center"
                         AutomationProperties.Name="期限切れ" ToolTipService.ToolTip="期限切れ">
                     <FontIcon Glyph="&#xE7BA;" FontSize="16" />
                 </Button>
-                <Button Tag="2" Click="NavRailView_Click" Width="40" Height="40" Padding="0"
+                <Button Tag="2" Click="NavRailView_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center"
                         AutomationProperties.Name="フラグ付き" ToolTipService.ToolTip="フラグ付き">
                     <FontIcon Glyph="&#xE7C1;" FontSize="16" />
                 </Button>
-                <Button Tag="3" Click="NavRailView_Click" Width="40" Height="40" Padding="0"
+                <Button Tag="3" Click="NavRailView_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center"
                         AutomationProperties.Name="すべて" ToolTipService.ToolTip="すべて">
                     <FontIcon Glyph="&#xE8FD;" FontSize="16" />
                 </Button>
             </StackPanel>
-            <Button Grid.Row="1" Click="SettingsButton_Click" Width="40" Height="40" Padding="0"
+            <Button Grid.Row="1" Click="SettingsButton_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center"
                     AutomationProperties.Name="設定(レール)" ToolTipService.ToolTip="設定">
                 <FontIcon Glyph="&#xE713;" FontSize="16" />
             </Button>
@@ -241,11 +256,6 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Button x:Name="NarrowMenuButton" Visibility="Collapsed" Width="40" Height="40" Padding="0"
-                            Click="NavExpand_Click" AutomationProperties.Name="ナビゲーションを開く"
-                            ToolTipService.ToolTip="ナビゲーションを開く">
-                        <FontIcon Glyph="&#xE700;" FontSize="16" />
-                    </Button>
                     <TextBlock x:Name="SectionTitle" Grid.Column="1" Text="{x:Bind VM.HeaderText, Mode=OneWay}"
                                Style="{StaticResource TitleTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind VM.HeaderText, Mode=OneWay}" />
@@ -577,5 +587,6 @@
             </StackPanel>
             </StackPanel>
         </ScrollViewer>
+        </Grid>
     </Grid>
 </Window>

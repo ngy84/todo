@@ -25,6 +25,7 @@ public sealed partial class MainWindow : Window
     {
         VM = vm;
         InitializeComponent();
+        ConfigureTitleBar();                                             // 独自のタイトルバー(テーマに合わせる。D-029)
         ConfigureFadeBrushes();                                          // 「…」のフェードの色(テーマの背景色から)
         Root.ActualThemeChanged += (_, _) => ConfigureFadeBrushes();
         Title = "ToDo";

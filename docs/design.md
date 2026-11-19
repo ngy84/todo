@@ -158,3 +158,6 @@ v0.7.5〜v0.7.11 の追加メモは docs/archive/design-history.md(通常は読�
 ## v0.11.0 の追加(M12 テーマ。D-028)
 - Core: `ThemeRules`(`ThemeMode` / `ThemePreset` / `ThemeColors` / `Resolve` / `Shades`)、`ContrastRules`、`GroupColorRules`。Data: `SettingKeys.ThemeMode` / `ThemePreset`、`TodoService.SetGroupColorAsync`。
 - App: `MainWindow.Theme.cs`(`ApplyTheme`・グループの色の選択)、`ThemeManager`(起動時のアクセント色)、設定画面の「テーマ」「配色」、`NavNode.Color` / `DotText` / `ColorBrush`。
+
+## v0.12.0 の追加(独自のタイトルバー。D-029)
+- `MainWindow.xaml`: `Root` を 2 行(`TitleBarGrid` / `ContentGrid`)に。`MainWindow.TitleBar.cs`: `ConfigureTitleBar` / `UpdateTitleBarInsets` / `ApplyTitleBarTheme`(`ApplyTheme` から呼ぶ)/ `NavToggle_Click`。

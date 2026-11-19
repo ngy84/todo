@@ -132,7 +132,7 @@ AppSetting(key, value)
 
 ## v0.7.6 の追加(M8 8-3)
 - Data: `QueryTasksAsync` はグループ指定(かんばんでない)のとき、セクション順 → タスク順で返す。`GetOrCreateDefaultSectionAsync`(グループの「未分類」を取得/作成)。設定キー `SettingKeys.GroupListMode`。
-- App: `MainViewModel.CurrentGroupNode` / `IsGroupList` / `ShowGroupedList` / `GroupListGrouped`、`TaskGroup`(見出し付き一覧の 1 セクション)、`MainWindow.ApplyTaskListSource`(一覧の表示元を通常 / グループ化で切替)。
+- App: `MainViewModel.CurrentGroupNode` / `IsGroupList` / `ShowGroupedList` / `GroupBySection`、`TaskGroup`(見出し付き一覧の 1 セクション)、`MainWindow.ApplyTaskListSource`(一覧の表示元を通常 / グループ化で切替)。
 
 ## v0.7.7 の追加(M8 8-6)
 - Core: `Shortcuts.cs`(`ShortcutCommand` / `ShortcutScope` / `KeyChord` / `KeyNames` / `ShortcutRules`: 定義・既定・検証・保存形式)。
@@ -144,3 +144,8 @@ AppSetting(key, value)
 ## v0.7.8 の追加(M8 8-5)
 - Core: `PaneLayoutRules`(ペインの幅・自動折りたたみのしきい値・表示の判定)。Data: 設定キー `SettingKeys.NavCollapsed` / `DetailOpen`。
 - App: `MainWindow.Layout`(`ApplyPaneLayout` が設定・ウィンドウ幅・選択中のタスクから列幅と表示を決める。`NavFull` / `NavRail` / `DetailScroll` / `OpenDetailButton`)、`Native/WindowMinSize.EnsureAtLeast`(起動時の最小の大きさの確保)。
+
+## v0.7.9 の追加(M9 9-1・9-2)
+- Core: `GroupBySectionRules`(「セクション別」の状態の決定・旧設定からの移行)。Data: 設定キー `SettingKeys.GroupBySection`(`GroupListMode` は旧設定として読み取りのみ)。
+- App: `MainViewModel.GroupBySection` / `ShowSectionToggle`(旧 `GroupListGrouped` と `KanbanSwimlane` を統合)、`MainWindow.xaml` の `SectionToggle`、詳細ペインの並びの変更。
+- App: `CompactTimePicker`(時・分のコンボボックスによる時刻入力。期限・通知で使用)。Core: `TimeChoices`(時・分の選択肢)。

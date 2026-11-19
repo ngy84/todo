@@ -150,23 +150,21 @@
                            Style="{StaticResource TitleTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                            ToolTipService.ToolTip="{x:Bind VM.HeaderText, Mode=OneWay}" />
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                    <CheckBox x:Name="SwimlaneCheck" Content="セクション別" MinWidth="0"
-                              Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" Click="SwimlaneCheck_Click"
-                              AutomationProperties.Name="セクション別に表示" />
+                    <!-- 「セクション別」: 一覧(グループ選択時)は見出し、かんばんはレーン。状態は共有(D-023) -->
+                    <ToggleButton x:Name="SectionToggle" Content="セクション別" IsChecked="{x:Bind VM.GroupBySection, Mode=TwoWay}"
+                                  Visibility="{x:Bind VM.ShowSectionToggle, Mode=OneWay}"
+                                  AutomationProperties.Name="セクション別に表示"
+                                  ToolTipService.ToolTip="オン: セクションごとに分けて表示(一覧は見出し、かんばんはレーン)/ オフ: 1 つにまとめて表示(セクション名は各行・カードに表示)" />
                     <Button x:Name="ManageStatusButton" Content="ステータス" Visibility="{x:Bind VM.CanKanban, Mode=OneWay}"
                             Click="ManageStatusButton_Click" AutomationProperties.Name="ステータスを管理" />
                     <ToggleButton x:Name="KanbanToggle" Content="かんばん" Visibility="{x:Bind VM.CanKanban, Mode=OneWay}"
                                   Click="KanbanToggle_Click" AutomationProperties.Name="かんばん表示" />
                     <Button x:Name="OpenDetailButton" Content="詳細を開く" Visibility="Collapsed" Click="OpenDetail_Click"
                             AutomationProperties.Name="詳細を開く" />
-                    <ToggleButton x:Name="GroupedToggle" Content="見出し付き" IsChecked="{x:Bind VM.GroupListGrouped, Mode=TwoWay}"
-                                  Visibility="{x:Bind VM.IsGroupList, Mode=OneWay}"
-                                  AutomationProperties.Name="セクションの見出しで分けて表示"
-                                  ToolTipService.ToolTip="オン: セクションの見出しで分けて表示 / オフ: 1 つの一覧(行にセクション名を表示)" />
                     <ToggleButton x:Name="HideDoneToggle" Content="完了を隠す" Click="HideDoneToggle_Click" />
                 </StackPanel>
             </StackPanel>
-            <TextBox x:Name="SearchBox" Grid.Row="1" PlaceholderText="検索(タイトル・説明・サブタスク・タグ)"
+            <TextBox x:Name="SearchBox" Grid.Row="1" PlaceholderText="検索(タイトル・メモ・サブタスク・タグ)"
                      TextChanged="SearchBox_TextChanged" AutomationProperties.Name="検索" />
             <TextBox x:Name="QuickAddBox" Grid.Row="2" PlaceholderText="{x:Bind VM.QuickAddPlaceholder, Mode=OneWay}"
                      IsEnabled="{x:Bind VM.CanQuickAdd, Mode=OneWay}"
@@ -248,6 +246,32 @@
                             AutomationProperties.Name="詳細を閉じる" ToolTipService.ToolTip="詳細を閉じる" />
                 </Grid>
                 <TextBox x:Name="TitleBox" Header="タイトル" LostFocus="DetailBox_LostFocus" />
+                <StackPanel Spacing="6">
+                    <TextBlock Text="サブタスク" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ListView x:Name="SubtaskList" ItemsSource="{x:Bind VM.Subtasks}" SelectionMode="None"
+                              CanReorderItems="True" CanDragItems="True" AllowDrop="True"
+                              DragItemsCompleted="SubtaskList_DragItemsCompleted">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SubtaskVM">
+                                <Grid ColumnSpacing="4" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox Tag="{x:Bind}" IsChecked="{x:Bind IsDone, Mode=OneWay}"
+                                              Click="SubtaskCheck_Click" MinWidth="0" AutomationProperties.Name="完了" />
+                                    <TextBox Grid.Column="1" Tag="{x:Bind}" Text="{x:Bind Title, Mode=OneWay}"
+                                             BorderThickness="0" Background="Transparent" LostFocus="SubtaskTitle_LostFocus" />
+                                    <Button Grid.Column="2" Tag="{x:Bind}" Content="✕" Click="SubtaskDelete_Click"
+                                            Background="Transparent" BorderThickness="0" AutomationProperties.Name="サブタスクを削除" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBox x:Name="SubtaskAddBox" PlaceholderText="サブタスクを追加して Enter"
+                             KeyDown="SubtaskAddBox_KeyDown" AutomationProperties.Name="サブタスクを追加" />
+                </StackPanel>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -277,20 +301,24 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <CheckBox x:Name="DueTimeCheck" Content="時刻を指定" MinWidth="0" Click="DueTimeCheck_Click" />
-                        <TimePicker x:Name="DueTimePicker" Grid.Column="1" ClockIdentifier="24HourClock"
-                                    MinuteIncrement="5" Visibility="Collapsed" TimeChanged="DueTimePicker_TimeChanged"
-                                    AutomationProperties.Name="期限の時刻" />
+                        <local:CompactTimePicker x:Name="DueTimePicker" Grid.Column="1" HorizontalAlignment="Left"
+                                                 Visibility="Collapsed" AutomationProperties.Name="期限の時刻" />
                     </Grid>
                 </StackPanel>
 
                 <StackPanel Spacing="6">
                     <TextBlock Text="通知" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <!-- 日付と時刻は縦に並べる(時刻ピッカーの最小幅が大きく、横並びだと日付が切れるため) -->
-                    <CalendarDatePicker x:Name="NotifyDatePicker" PlaceholderText="通知なし" HorizontalAlignment="Stretch"
-                                        DateChanged="NotifyDatePicker_DateChanged" AutomationProperties.Name="通知の日付" />
-                    <TimePicker x:Name="NotifyTimePicker" ClockIdentifier="24HourClock" MinuteIncrement="5"
-                                HorizontalAlignment="Stretch" TimeChanged="NotifyTimePicker_TimeChanged"
-                                AutomationProperties.Name="通知の時刻" />
+                    <!-- 日付と時刻は横並び。標準の TimePicker は幅 242 が必要ではみ出すため、幅を取らない CompactTimePicker(時・分のコンボボックス)を使う -->
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <CalendarDatePicker x:Name="NotifyDatePicker" PlaceholderText="通知なし" MinWidth="150"
+                                            DateChanged="NotifyDatePicker_DateChanged" AutomationProperties.Name="通知の日付" />
+                        <local:CompactTimePicker x:Name="NotifyTimePicker" Grid.Column="1" HorizontalAlignment="Left"
+                                                 AutomationProperties.Name="通知の時刻" />
+                    </Grid>
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <DropDownButton Content="クイック設定" AutomationProperties.Name="通知のクイック設定">
                             <DropDownButton.Flyout>
@@ -394,32 +422,8 @@
                     </ListView>
                 </StackPanel>
 
-                <TextBox x:Name="DescBox" Header="説明" AcceptsReturn="True" TextWrapping="Wrap"
+                <TextBox x:Name="DescBox" Header="メモ" AcceptsReturn="True" TextWrapping="Wrap"
                          MinHeight="100" LostFocus="DetailBox_LostFocus" />
-                <TextBlock Text="サブタスク" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <ListView x:Name="SubtaskList" ItemsSource="{x:Bind VM.Subtasks}" SelectionMode="None"
-                          CanReorderItems="True" CanDragItems="True" AllowDrop="True"
-                          DragItemsCompleted="SubtaskList_DragItemsCompleted">
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="vm:SubtaskVM">
-                            <Grid ColumnSpacing="4" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <CheckBox Tag="{x:Bind}" IsChecked="{x:Bind IsDone, Mode=OneWay}"
-                                          Click="SubtaskCheck_Click" MinWidth="0" AutomationProperties.Name="完了" />
-                                <TextBox Grid.Column="1" Tag="{x:Bind}" Text="{x:Bind Title, Mode=OneWay}"
-                                         BorderThickness="0" Background="Transparent" LostFocus="SubtaskTitle_LostFocus" />
-                                <Button Grid.Column="2" Tag="{x:Bind}" Content="✕" Click="SubtaskDelete_Click"
-                                        Background="Transparent" BorderThickness="0" AutomationProperties.Name="サブタスクを削除" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
-                <TextBox x:Name="SubtaskAddBox" PlaceholderText="サブタスクを追加して Enter"
-                         KeyDown="SubtaskAddBox_KeyDown" AutomationProperties.Name="サブタスクを追加" />
             </StackPanel>
         </ScrollViewer>
     </Grid>

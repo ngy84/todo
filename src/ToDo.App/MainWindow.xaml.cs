@@ -35,6 +35,8 @@ public sealed partial class MainWindow : Window
         VM.PropertyChanged += VM_PropertyChanged;
         WireKanbanBoard();
         VM.FiltersReset += VM_FiltersReset;
+        DueTimePicker.TimeChanged += DueTimePicker_TimeChanged;
+        NotifyTimePicker.TimeChanged += NotifyTimePicker_TimeChanged;
         Root.SizeChanged += (_, _) => ApplyPaneLayout();
         VM.TagListUpdating += () => _syncingTags = true;
         VM.TagListUpdated += RestoreTagSelection;
@@ -443,12 +445,11 @@ public sealed partial class MainWindow : Window
     private void RebuildBoard()
     {
         if (!VM.ShowKanban) return;
-        Board.Rebuild(VM.KanbanStatuses.ToList(), VM.Tasks.ToList(), VM.KanbanSwimlane, VM.KanbanSections, VM.SelectedTask?.Id);
+        Board.Rebuild(VM.KanbanStatuses.ToList(), VM.Tasks.ToList(), VM.GroupBySection, VM.KanbanSections, VM.SelectedTask?.Id);
     }
 
     private void KanbanToggle_Click(object sender, RoutedEventArgs e) => VM.IsKanban = KanbanToggle.IsChecked == true;
 
-    private void SwimlaneCheck_Click(object sender, RoutedEventArgs e) => VM.KanbanSwimlane = SwimlaneCheck.IsChecked == true;
 
     private async void ManageStatusButton_Click(object sender, RoutedEventArgs e) =>
         await StatusEditor.ShowAsync(VM, Root.XamlRoot);
@@ -537,7 +538,7 @@ public sealed partial class MainWindow : Window
         await ApplyDueAsync();
     }
 
-    private async void DueTimePicker_TimeChanged(object sender, TimePickerValueChangedEventArgs e) =>
+    private async void DueTimePicker_TimeChanged(object? sender, EventArgs e) =>
         await ApplyDueAsync();
 
     private async void DueClear_Click(object sender, RoutedEventArgs e)
@@ -616,7 +617,7 @@ public sealed partial class MainWindow : Window
     private async void NotifyDatePicker_DateChanged(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args) =>
         await ApplyNotifyAsync();
 
-    private async void NotifyTimePicker_TimeChanged(object sender, TimePickerValueChangedEventArgs e) =>
+    private async void NotifyTimePicker_TimeChanged(object? sender, EventArgs e) =>
         await ApplyNotifyAsync();
 
     private async void QuickNotify_Click(object sender, RoutedEventArgs e)

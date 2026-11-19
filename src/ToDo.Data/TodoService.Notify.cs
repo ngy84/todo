@@ -98,8 +98,11 @@ public static class SettingKeys
     /// <summary>最後に開いていた画面("view:Today" / "node:<GUID>")。</summary>
     public const string LastView = "last_view";
 
-    /// <summary>グループ選択時の一覧の表示形式(grouped = セクション見出し付き / flat)。既定は grouped(D-022)。</summary>
+    /// <summary>旧: グループ選択時の一覧の表示形式(grouped / flat。v0.7.6〜v0.7.8)。<see cref="GroupBySection"/> へ移行済み(読み取りのみ)。</summary>
     public const string GroupListMode = "group_list_mode";
+
+    /// <summary>「セクション別」(一覧は見出し、かんばんはレーン)の ON/OFF(1/0)。一覧とかんばんで共有。既定は ON(D-023)。</summary>
+    public const string GroupBySection = "group_by_section";
 
     /// <summary>ショートカットのカスタマイズ(既定と異なるものだけの JSON。空なら既定)。D-022。</summary>
     public const string Shortcuts = "shortcuts";

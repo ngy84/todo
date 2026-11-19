@@ -50,15 +50,17 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _canQuickAdd;
     [ObservableProperty] private bool _showLocation;
 
-    /// <summary>グループ選択時の一覧を、セクションの見出しで分けて表示するか(false ならフラット)。D-022。</summary>
-    [ObservableProperty] private bool _groupListGrouped = true;
+    /// <summary>
+    /// 「セクション別」: 一覧(グループ選択時)はセクションの見出しで分け、かんばんはセクションのレーンで分ける。
+    /// 一覧とかんばんで状態を共有する(D-023)。OFF なら 1 つにまとめ、各行・カードにセクション名を表示する。
+    /// </summary>
+    [ObservableProperty] private bool _groupBySection = true;
     [ObservableProperty] private string _tagSearch = "";
     [ObservableProperty] private bool _showAllTags;
     [ObservableProperty] private int _hiddenTagCount;
 
     /// <summary>かんばん表示を選んでいるか(グループ文脈のときだけ実際に表示される)。</summary>
     [ObservableProperty] private bool _isKanban;
-    [ObservableProperty] private bool _kanbanSwimlane;
 
     /// <summary>かんばん対象のグループ(グループ/セクション選択中)。スマートビュー選択中は null。</summary>
     public Guid? CurrentGroupId => SelectedView == null && SelectedNode != null ? SelectedNode.GroupId : null;
@@ -69,7 +71,10 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>グループ選択中の(かんばんでない)一覧か。</summary>
     public bool IsGroupList => CurrentGroupNode != null && !ShowKanban;
-    public bool ShowGroupedList => IsGroupList && GroupListGrouped;
+    public bool ShowGroupedList => IsGroupList && GroupBySection;
+
+    /// <summary>「セクション別」トグルを出すか(グループ選択中の一覧、またはかんばん)。</summary>
+    public bool ShowSectionToggle => ShowKanban || IsGroupList;
     public string QuickAddPlaceholder => CurrentGroupNode != null
         ? $"「{StatusRules.DefaultSectionName}」セクションに追加して Enter" : "タスクを追加して Enter";
     public bool ShowKanban => IsKanban && CanKanban;
@@ -214,8 +219,8 @@ public partial class MainViewModel : ObservableObject
         // 横断ビュー(ビュー選択・検索)では各行に所属(グループ / セクション)を表示する。
         // かんばんはセクション別レーンでなければ、カードに所属セクションを表示する
         // グループの一覧はセクション名だけを表示する(見出し付きなら見出しに出るため行には出さない)
-        var showLocation = ShowKanban ? !KanbanSwimlane
-            : IsGroupList ? !GroupListGrouped
+        var showLocation = ShowKanban ? !GroupBySection
+            : IsGroupList ? !GroupBySection
             : SelectedView != null || CurrentSection == null;
 
         // かんばんの列(ステータス)は一覧と同じタイミングで読み直す
@@ -247,20 +252,21 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(CurrentGroupNode));
         OnPropertyChanged(nameof(IsGroupList));
         OnPropertyChanged(nameof(ShowGroupedList));
+        OnPropertyChanged(nameof(ShowSectionToggle));
         OnPropertyChanged(nameof(QuickAddPlaceholder));
     }
 
-    partial void OnGroupListGroupedChanged(bool value)
+    partial void OnGroupBySectionChanged(bool value)
     {
         OnPropertyChanged(nameof(ShowGroupedList));
-        if (_startupRestored) _ = SaveGroupListModeAsync(value);
+        if (_startupRestored) _ = SaveGroupBySectionAsync(value);
         _ = ReloadTasksAsync();
     }
 
-    private async Task SaveGroupListModeAsync(bool grouped)
+    private async Task SaveGroupBySectionAsync(bool value)
     {
-        try { await _svc.SetSettingAsync(SettingKeys.GroupListMode, grouped ? "grouped" : "flat"); }
-        catch (Exception ex) { AppLog.Error("GroupListMode.Save", ex); }
+        try { await _svc.SetSettingAsync(SettingKeys.GroupBySection, GroupBySectionRules.Serialize(value)); }
+        catch (Exception ex) { AppLog.Error("GroupBySection.Save", ex); }
     }
 
     partial void OnIsKanbanChanged(bool value)
@@ -269,7 +275,6 @@ public partial class MainViewModel : ObservableObject
         _ = ReloadTasksAsync();
     }
 
-    partial void OnKanbanSwimlaneChanged(bool value) => _ = ReloadTasksAsync();
 
     public async Task RefreshCountsAsync()
     {
@@ -309,7 +314,10 @@ public partial class MainViewModel : ObservableObject
     {
         var mode = StartupViewRules.ParseMode(await _svc.GetSettingAsync(SettingKeys.StartupView, "last"));
         var last = await _svc.GetSettingAsync(SettingKeys.LastView, "");
-        GroupListGrouped = await _svc.GetSettingAsync(SettingKeys.GroupListMode, "grouped") != "flat";
+        // 一覧とかんばんで共有する「セクション別」。新しい設定が無ければ旧設定(group_list_mode)から移行する
+        GroupBySection = GroupBySectionRules.Resolve(
+            await _svc.GetSettingAsync(SettingKeys.GroupBySection, ""),
+            await _svc.GetSettingAsync(SettingKeys.GroupListMode, ""));
         var target = StartupViewRules.Resolve(mode, last, id => FindNode(id) != null);
 
         if (target.NodeId is { } nodeId && FindNode(nodeId) is { } node)

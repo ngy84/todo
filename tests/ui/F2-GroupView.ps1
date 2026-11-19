@@ -26,8 +26,8 @@ try {
     Check "V-049d" (($order.IndexOf("U1") -lt $order.IndexOf("W1")) -and ($order.IndexOf("W1") -lt $order.IndexOf("W2"))) "セクションの並び順 → セクション内の並び順: $($order -join ',')"
 
     # ── フラット表示 ──
-    $toggle = Find-El -Name "セクションの見出しで分けて表示" -Timeout 2
-    Check "V-049e" ($toggle -ne $null) "グループ選択中は「見出し付き」の切替ボタンが表示される"
+    $toggle = Find-El -Name "セクション別に表示" -Timeout 2
+    Check "V-049e" ($toggle -ne $null) "グループ選択中は「セクション別」のトグルが表示される"
     Invoke-El $toggle; Start-Sleep -Milliseconds 1200
     $gone = (Find-El -Name "仕事 (2)" -Timeout 1) -eq $null
     $texts = Row-Texts "W1"
@@ -35,8 +35,8 @@ try {
     # 再起動しても表示形式が保たれる(グループは最後の画面として復元される)
     Stop-TestApp; Start-Sleep -Milliseconds 500
     $null = Start-TestApp -Name g; Focus-App; Start-Sleep -Milliseconds 1800
-    Check "V-049g" (((Header-Text) -like "G1*") -and ((Find-El -Name "仕事 (2)" -Timeout 1) -eq $null)) "再起動後もグループを開き、フラット表示が保たれる: $(Header-Text)"
-    Invoke-El (Find-El -Name "セクションの見出しで分けて表示" -Timeout 2); Start-Sleep -Milliseconds 1000
+    Check "V-049g" (((Header-Text) -like "G1*") -and ((Find-El -Name "仕事 (2)" -Timeout 1) -eq $null)) "再起動後もグループを開き、「セクション別」OFF(フラット表示)が保たれる: $(Header-Text)"
+    Invoke-El (Find-El -Name "セクション別に表示" -Timeout 2); Start-Sleep -Milliseconds 1000
 
     # ── グループ上から追加 ──
     $box = Find-El -Name "タスクを追加" -Type $CT::Edit -Timeout 2

@@ -89,15 +89,12 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Grid ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <!-- 見出し(1 行目)とツールバー(2 行目)を分ける。幅が狭くても見出しが縦に折り返さない -->
+            <StackPanel Spacing="6">
                 <TextBlock x:Name="SectionTitle" Text="{x:Bind VM.HeaderText, Mode=OneWay}"
-                           Style="{StaticResource TitleTextBlockStyle}" TextTrimming="CharacterEllipsis"
-                           VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                           Style="{StaticResource TitleTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                           ToolTipService.ToolTip="{x:Bind VM.HeaderText, Mode=OneWay}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                     <CheckBox x:Name="SwimlaneCheck" Content="セクション別" MinWidth="0"
                               Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" Click="SwimlaneCheck_Click"
                               AutomationProperties.Name="セクション別に表示" />
@@ -107,7 +104,7 @@
                                   Click="KanbanToggle_Click" AutomationProperties.Name="かんばん表示" />
                     <ToggleButton x:Name="HideDoneToggle" Content="完了を隠す" Click="HideDoneToggle_Click" />
                 </StackPanel>
-            </Grid>
+            </StackPanel>
             <TextBox x:Name="SearchBox" Grid.Row="1" PlaceholderText="検索(タイトル・説明・サブタスク・タグ)"
                      TextChanged="SearchBox_TextChanged" AutomationProperties.Name="検索" />
             <TextBox x:Name="QuickAddBox" Grid.Row="2" PlaceholderText="タスクを追加して Enter"

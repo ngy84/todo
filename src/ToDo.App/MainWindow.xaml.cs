@@ -18,6 +18,7 @@ public sealed partial class MainWindow : Window
     private bool _syncingTree;
     private bool _syncingViews;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _searchTimer;
+    private Native.WindowMinSize? _minSize;   // サブクラス化のコールバックを保持する
 
     public MainWindow(MainViewModel vm)
     {
@@ -25,6 +26,8 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         Title = "ToDo";
         SetWindowIcon();
+        // 3 ペイン(260 + 320 + 360 DIP)が収まる最小サイズ。これより狭いとレイアウトが崩れる
+        _minSize = Native.WindowMinSize.Apply(WinRT.Interop.WindowNative.GetWindowHandle(this), 980, 560);
         VM.PropertyChanged += VM_PropertyChanged;
         WireKanbanBoard();
         VM.FiltersReset += VM_FiltersReset;

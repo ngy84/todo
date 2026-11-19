@@ -153,3 +153,18 @@
   - 今日のタスク: 判定は Core の `TodayRules`(`IsInToday` / `IsCarriedOver` / `IsMarked`。単体テスト 19 件)。DB の絞り込み(`ApplyFilter`)は同じ規則を SQL にしたもの(期限が今日 ∪ (`TodayOn` あり かつ (未完了 または 今日完了)))。「今日完了」の判定は `CompletedAt >= (UTC 現在 − ローカル 0 時からの経過)`(注入した時計と整合する)。設定は `SetTaskTodayAsync`(すでに設定済みなら設定日を変えない)。一覧の 2 行目の「☀ 今日 / ☀ 持ち越し」は `TaskSubLineRules.Compose` の `today` 引数(セクションと期限の間)。
   - 追加: 「今日」「すべて」の追加欄は `CreateInboxTaskAsync(title, today)`。「今日」では `today = true`。
   - 見送り(M15 の ★): 「今日のタスク」のショートカット(既定は未割り当て)は未実装。M10 の一括操作・M13・CSV・Markdown との連携は、それぞれの実装時に行う。
+
+### D-026 一括操作(v0.9.0。M10 の一部)
+- 日付: 2026-11-19 / 状態: **実装済み**(D-024 の M10 のうち、一覧の複数選択・一括操作・複数行の貼り付けでの追加。かんばんの複数選択と CSV は未実装で、後続の版で行う)。
+- **データ**: `TodoService.Bulk.cs`。`CompleteTasksAsync` / `ReopenTasksAsync` / `DeleteTasksAsync` / `MoveTasksAsync` / `SetTasksFlagAsync` / `SetTasksTodayAsync` / `CreateTasksAsync` / `CreateInboxTasksAsync`。すべて 1 トランザクション。ID は 400 件ずつ(SQLite の変数の上限)に分けて処理する。結果は `BulkResult(Changed, Skipped, NextGenerated)`。完了は「すでに完了」、未完了は「完了済みでない」ものを変更せず `Skipped` に数える(単体の `ReopenTaskAsync` は「未着手」でないものを未着手へ動かすが、一括では進行中のタスクを巻き戻さない)。繰り返しタスクの次回分は、並び順を DB の最大値から決めるため、生成の前後で保存する。かんばんの並び(`KanbanOrder`)は、列ごとの次の値を覚えて割り当てる(同一コンテキスト内で DB の最大値が進まないため)。削除後の添付の整理は最後に 1 回。1,000 件の完了・削除が 10 秒以内(実測はテストで確認)。
+- **テキスト → タスク**: Core の `BulkTextParser`(単体テスト 23 件)。サブタスクは「先頭の空白(タブ・スペース・全角スペース)」で表し、階層は 1 つ。上限 500 件を超えたタスクのサブタスクは捨てる(直前の採用済みタスクに付けない)。`-` `*` `+` は後ろに空白があるときだけ記号とみなす(「-5度」を壊さない)。`•` `・` は空白なしでも記号とする(日本語の箇条書きで多いため)。`CreateTasksAsync` も 500 件超を拒否する(安全側)。
+- **画面**: 一覧は `SelectionMode=Extended`。`MainViewModel.SetSelection` が選択件数を持ち、1 件なら `SelectedTask`(詳細)、2 件以上なら `SelectedTask=null` で一括操作パネル(`BulkPanel`)。複数選択中は VM から一覧の選択を上書きしない。一覧の作り直し(`ApplyTaskListSource`)で選択状態を捨てる。複数選択中の Space / Delete / Esc は、一覧の標準の処理(選択を 1 件に戻す)より先にトンネル(`PreviewKeyDown`)で受ける。クイック追加欄の貼り付けは、`Paste` で内容を非同期に読むため、いったん処理を引き取り、1 行だけなら自分で挿入する(画像・ファイルなど文字以外は既定の動作)。
+- **見送り**: かんばんの複数選択(カードの Ctrl / Shift + クリック・まとめてドラッグ)と、CSV のインポート / エクスポート(M10-4)。狭い幅(タッチ)では Ctrl が使えないため、複数選択は広い・中の幅向け。
+
+### D-027 CSV と Markdown(v0.10.0。M10-4・M11)
+- 日付: 2026-11-19 / 状態: **実装済み**(D-024 の M10-4 と M11。M10 のうち「かんばんの複数選択」だけが未実装)。
+- **Core(純粋関数。単体テスト 82 件: Csv 20・TaskCsv 41・Markdown 21)**: `Csv`(RFC 4180 の解析・書き出し・文字コードの判定)、`TaskCsv`(列の対応づけ・検証・書き出し・テンプレート)、`MarkdownExporter`。CSV の文字コードは、BOM(UTF-8 / UTF-16)→ 厳格な UTF-8 → だめなら Shift_JIS(`CodePagesEncodingProvider`)の順。引用符が閉じていない CSV は全体を拒否(`FatalError`)。見出しに「タイトル」の列が無い・取り込める行が無いときも全体を拒否。行単位のエラー(タイトルなし・日付/通知が読めない)は、その行だけスキップして行番号と理由を報告する(行番号は、引用符内の改行があっても、そのレコードが始まるファイルの行)。上限(1,000 行)はエラー行も数え、超えた分は読まない。
+- **Data**: `TodoService.Export.cs`。`GetCsvTasksAsync` / `GetMarkdownGroupAsync`(書き出し用の読み出し)、`ImportCsvAsync`(1 トランザクションで、セクション・ステータス・タグを名前で対応づけて追加。セクションとステータスの並び順は、同一コンテキストで DB の最大値が進まないため、連番を自前で持つ)。結果は `CsvImportResult(Created, SectionsCreated, UnknownStatuses)`。
+- **安全面**: (1) 表計算ソフトの数式の実行(CSV インジェクション)を避けるため、書き出しで先頭が `= + @`(タブ・CR)のセルに `'` を付け、取り込みで外す(`'` に続くのがその文字のときだけ外すので、`'quoted'` のようなタイトルは変わらない)。(2) 取り込むファイルは 10 MB まで。(3) 外部へは送信しない。
+- **画面**: `MainWindow.Export.cs`。メニュー項目は `AddExportMenuItems`(グループ: CSV 取り込み・テンプレート・エクスポート・Markdown、セクション: エクスポート・Markdown)。Markdown のダイアログは、主ボタン「ファイルに保存…」・副ボタン「クリップボードにコピー」。
+- **見送り・注意**: かんばんの複数選択は未実装。CSV にはステータスの色・並び、添付、繰り返し、完了日時、作成日時は含めない(往復で失われる)。Markdown は往復しない。

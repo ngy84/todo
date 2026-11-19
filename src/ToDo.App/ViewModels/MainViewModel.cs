@@ -563,6 +563,102 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
+    /// 貼り付けた複数行のテキストから、複数のタスクを追加する(M10-3)。追加先は <see cref="AddTaskAsync"/> と同じ
+    /// (「今日」「すべて」は未分類、グループ・セクションはその中)。追加した件数を返す。
+    /// </summary>
+    public async Task<int> AddTasksAsync(IReadOnlyList<ParsedTask> items)
+    {
+        if (items.Count == 0) return 0;
+        List<Guid> created;
+        if (SelectedView is { View: SmartView.Today or SmartView.All } view)
+            created = await _svc.CreateInboxTasksAsync(items, today: view.View == SmartView.Today);
+        else if (CurrentSection is { } sec)
+            created = await _svc.CreateTasksAsync(sec.Id, items);
+        else if (CurrentGroupNode is { } group)
+        {
+            var uncategorized = await _svc.GetOrCreateDefaultSectionAsync(group.Id);
+            if (!group.Children.Any(c => c.Id == uncategorized.Id)) await LoadAsync();
+            created = await _svc.CreateTasksAsync(uncategorized.Id, items);
+        }
+        else return 0;
+        await ReloadTasksAsync();
+        return created.Count;
+    }
+
+    // ───────── CSV・Markdown(M10-4・M11。D-024) ─────────
+
+    /// <summary>CSV の行を、グループへタスクとして追加する。ツリー(新しいセクション)と一覧を読み直す。</summary>
+    public async Task<CsvImportResult> ImportCsvAsync(Guid groupId, IReadOnlyList<CsvImportRow> rows)
+    {
+        var result = await _svc.ImportCsvAsync(groupId, rows);
+        await LoadAsync();
+        return result;
+    }
+
+    public Task<List<CsvTask>> GetCsvTasksAsync(Guid groupId, Guid? sectionId) => _svc.GetCsvTasksAsync(groupId, sectionId);
+
+    public Task<MdGroup> GetMarkdownGroupAsync(Guid groupId, Guid? sectionId) => _svc.GetMarkdownGroupAsync(groupId, sectionId);
+
+    // ───────── 複数選択・一括操作(M10。D-024) ─────────
+
+    private readonly List<TaskVM> _selectedTasks = new();
+
+    /// <summary>一覧で選択中のタスク(複数選択)。</summary>
+    public IReadOnlyList<TaskVM> SelectedTasks => _selectedTasks;
+
+    [ObservableProperty] private int _selectedCount;
+
+    /// <summary>2 件以上を選択している(個別の詳細ではなく、一括操作を出す)。</summary>
+    public bool IsBulk => SelectedCount > 1;
+    public string BulkText => $"{SelectedCount} 件を選択中";
+
+    partial void OnSelectedCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsBulk));
+        OnPropertyChanged(nameof(BulkText));
+    }
+
+    /// <summary>一覧の選択が変わった。1 件なら通常の詳細、2 件以上なら詳細を空にして一括操作を出す。</summary>
+    public void SetSelection(IReadOnlyList<TaskVM> items)
+    {
+        _selectedTasks.Clear();
+        _selectedTasks.AddRange(items);
+        SelectedCount = items.Count;
+        if (items.Count == 1) SelectedTask = items[0];
+        else if (items.Count > 1) SelectedTask = null;
+    }
+
+    /// <summary>一覧の再読込などで選択が外れたことを反映する(SelectedTask は変えない)。</summary>
+    public void ClearSelectionState()
+    {
+        _selectedTasks.Clear();
+        SelectedCount = 0;
+    }
+
+    public bool IsInSelection(TaskVM t) => _selectedTasks.Contains(t);
+
+    private List<Guid> SelectedIds() => _selectedTasks.Select(t => t.Id).ToList();
+
+    private async Task<BulkResult> AfterBulkAsync(BulkResult result, bool tagsChanged = false)
+    {
+        await ReloadTasksAsync();
+        if (tagsChanged) await ReloadTagsAsync();
+        NotifyScheduleChanged?.Invoke();
+        return result;
+    }
+
+    public async Task<BulkResult> BulkCompleteAsync() => await AfterBulkAsync(await _svc.CompleteTasksAsync(SelectedIds()));
+    public async Task<BulkResult> BulkReopenAsync() => await AfterBulkAsync(await _svc.ReopenTasksAsync(SelectedIds()));
+    public async Task<BulkResult> BulkDeleteAsync() => await AfterBulkAsync(await _svc.DeleteTasksAsync(SelectedIds()), tagsChanged: true);
+    public async Task<BulkResult> BulkMoveAsync(Guid sectionId) => await AfterBulkAsync(await _svc.MoveTasksAsync(SelectedIds(), sectionId));
+    public async Task<BulkResult> BulkFlagAsync(bool flag) => await AfterBulkAsync(await _svc.SetTasksFlagAsync(SelectedIds(), flag));
+    public async Task<BulkResult> BulkTodayAsync(bool on) => await AfterBulkAsync(await _svc.SetTasksTodayAsync(SelectedIds(), on));
+
+    /// <summary>選択全体の完了 / 未完了の切り替え(Space)。すべて完了済みなら未完了へ、そうでなければ完了にする。</summary>
+    public Task<BulkResult> BulkToggleDoneAsync() =>
+        _selectedTasks.All(t => t.IsDone) ? BulkReopenAsync() : BulkCompleteAsync();
+
+    /// <summary>
     /// 完了/未完了を切り替える。繰り返しタスクを未完了へ戻す場合、生成済みの次回タスクが既にあれば true を返す
     /// (次回タスクは自動では削除しないため、View 側で注意を表示する)。
     /// </summary>

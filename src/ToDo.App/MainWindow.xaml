@@ -276,14 +276,14 @@
             </StackPanel>
             <TextBox x:Name="SearchBox" Grid.Row="1" PlaceholderText="検索(タイトル・メモ・サブタスク・タグ)"
                      TextChanged="SearchBox_TextChanged" AutomationProperties.Name="検索" />
-            <TextBox x:Name="QuickAddBox" Grid.Row="2" PlaceholderText="{x:Bind VM.QuickAddPlaceholder, Mode=OneWay}"
+            <TextBox x:Name="QuickAddBox" Grid.Row="2" PlaceholderText="{x:Bind VM.QuickAddPlaceholder, Mode=OneWay}" Paste="QuickAddBox_Paste"
                      IsEnabled="{x:Bind VM.CanQuickAdd, Mode=OneWay}"
                      KeyDown="QuickAddBox_KeyDown" AutomationProperties.Name="タスクを追加" />
             <local:KanbanBoard x:Name="Board" Grid.Row="3" Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" />
             <ListView x:Name="TaskList" Grid.Row="3" ItemsSource="{x:Bind VM.Tasks}" Visibility="{x:Bind VM.ShowList, Mode=OneWay}"
                       DoubleTapped="TaskList_DoubleTapped" Tapped="TaskList_Tapped" AutomationProperties.Name="タスク一覧"
                       ContextRequested="List_ContextRequested" PointerMoved="List_PointerMoved" PointerExited="List_PointerExited"
-                      SelectionMode="Single" SelectionChanged="TaskList_SelectionChanged"
+                      SelectionMode="Extended" SelectionChanged="TaskList_SelectionChanged"
                       CanReorderItems="True" CanDragItems="True" AllowDrop="True"
                       DragItemsCompleted="TaskList_DragItemsCompleted">
                 <!-- グループ選択時(見出し付き)は、セクションごとにグループ化したソースを使う(MainWindow.ApplyTaskListSource) -->
@@ -366,6 +366,23 @@
         <!-- 右ペイン: タスク詳細 -->
         <ScrollViewer x:Name="DetailScroll" Grid.Column="2" Background="{ThemeResource LayerFillColorDefaultBrush}"
                       AllowDrop="True" DragOver="Detail_DragOver" Drop="Detail_Drop">
+            <StackPanel>
+            <!-- 複数選択中(2 件以上)の一括操作パネル。個別の詳細は出さない(D-024) -->
+            <StackPanel x:Name="BulkPanel" Padding="16" Spacing="10" Visibility="Collapsed">
+                <TextBlock x:Name="BulkTitleText" Text="2 件を選択中" Style="{StaticResource BodyStrongTextBlockStyle}"
+                           AutomationProperties.Name="選択件数" />
+                <TextBlock Text="選択したタスクをまとめて操作します。元に戻すことはできません。" TextWrapping="Wrap"
+                           Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Button Content="✓ 完了にする" Click="BulkComplete_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択を完了にする" />
+                <Button Content="↺ 未完了に戻す" Click="BulkReopen_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択を未完了に戻す" />
+                <Button Content="☀ 今日のタスクにする" Click="BulkTodayOn_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択を今日のタスクにする" />
+                <Button Content="今日のタスクから外す" Click="BulkTodayOff_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択を今日のタスクから外す" />
+                <Button Content="⚑ フラグを付ける" Click="BulkFlagOn_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択にフラグを付ける" />
+                <Button Content="⚐ フラグを外す" Click="BulkFlagOff_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択のフラグを外す" />
+                <Button Content="別のセクションへ移動…" Click="BulkMove_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択を別のセクションへ移動" />
+                <Button Content="🗑 削除…" Click="BulkDelete_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択を削除" />
+                <Button Content="選択を解除(Esc)" Click="BulkClear_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択を解除" />
+            </StackPanel>
             <StackPanel x:Name="DetailPanel" Padding="16" Spacing="12" Visibility="Collapsed">
                 <Grid>
                     <TextBlock x:Name="DetailTitleText" Text="詳細" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
@@ -557,6 +574,7 @@
 
                 <TextBox x:Name="DescBox" Header="メモ" AcceptsReturn="True" TextWrapping="Wrap"
                          MinHeight="100" LostFocus="DetailBox_LostFocus" />
+            </StackPanel>
             </StackPanel>
         </ScrollViewer>
     </Grid>

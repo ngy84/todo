@@ -46,7 +46,8 @@ public sealed partial class MainWindow
         var width = Root.ActualWidth;
         _mode = width > 0 ? PaneLayoutRules.ModeFor(width) : LayoutMode.Wide;   // まだ幅が決まっていない(起動直後)ときは広いとして扱う
 
-        var hasTask = VM.CurrentTask != null;
+        var hasTask = VM.CurrentTask != null || VM.IsBulk;     // 複数選択中は一括操作を詳細ペインに出す
+        UpdateBulkPanel();
         if (_mode == LayoutMode.Wide) _navOverlayOpen = false;                       // 広いときはオーバーレイを使わない
         if (_mode != LayoutMode.Narrow || !hasTask) _detailOverlayOpen = false;      // 重ね表示は、狭いときにタスクを選んでいる間だけ
 

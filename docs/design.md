@@ -145,3 +145,12 @@ v0.7.5〜v0.7.11 の追加メモは docs/archive/design-history.md(通常は読�
 - Core: `TodayRules`(今日ビューの対象・持ち越し)。`TaskSubLineRules.Compose` に `today` 引数(行の 2 行目の ☀ の印)。
 - Data: `Group.IsSystem`・`TaskItem.TodayOn`(マイグレーション `InboxAndTodayTask`)。`TodoService.Inbox.cs`: `GetOrCreateInboxAsync` / `GetInboxSectionAsync` / `CreateInboxTaskAsync` / `SetTaskTodayAsync`。システムグループは改名・削除・セクションの変更・並べ替えを拒否。`ApplyFilter` の「今日」は期限が今日 ∪ 今日のタスク。
 - App: `NavNode.IsInbox` / `InboxSectionId` / `Display`、`MainViewModel.IsInboxContext` / `EffectiveGroupBySection` / `ToggleTodayAsync`、「今日」「すべて」の追加(`AddTaskAsync`)、詳細ペインの `TodayToggle`、行・カードのメニュー。
+
+## v0.9.0 の追加(M10 一括操作。D-026)
+- Core: `BulkTextParser`(貼り付けテキスト → `ParsedTask`)。Data: `TodoService.Bulk.cs`(一括の完了・未完了・削除・移動・フラグ・今日、複数件の追加)と `BulkResult`。
+- App: `MainWindow.Bulk.cs`(一括操作パネル・メニュー・キー・貼り付け)、`MainViewModel.SetSelection` / `SelectedCount` / `IsBulk` / `Bulk*Async` / `AddTasksAsync`。
+
+## v0.10.0 の追加(M10-4 CSV・M11 Markdown。D-027)
+- Core: `Csv`(解析・書き出し・文字コード判定)、`TaskCsv`(`CsvTask` / `CsvImportPreview`)、`MarkdownExporter`(`MdGroup` / `MdSection` / `MdTask` / `MarkdownOptions`)。
+- Data: `TodoService.Export.cs`(`GetCsvTasksAsync` / `GetMarkdownGroupAsync` / `ImportCsvAsync`)。
+- App: `MainWindow.Export.cs`(メニュー項目・ファイル選択・プレビューと確認ダイアログ・クリップボード)、`MainViewModel.ImportCsvAsync` ほか。

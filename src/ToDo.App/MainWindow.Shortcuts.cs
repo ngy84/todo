@@ -41,6 +41,8 @@ public sealed partial class MainWindow
         // 一覧のキー(Enter・削除・完了切替)。ListView / ListViewItem は Enter を先に処理済みにするため、XAML の KeyDown 属性では届かない。
         // 処理済みのキーも受け取る形で登録する(画面操作テストで、Enter で詳細が開かないことが分かった)
         TaskList.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(TaskList_KeyDown), true);
+        // 複数選択中の Space / Delete / Esc は、一覧が先に処理して選択を 1 件に戻してしまう前に(トンネルで)受ける
+        TaskList.PreviewKeyDown += TaskList_PreviewKeyDown;
 
         // 検索欄: 検索語の消去(既定 Esc)
         SearchBox.KeyDown += (_, e) =>

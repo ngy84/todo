@@ -34,6 +34,8 @@ public sealed partial class MainWindow
 
     private MenuFlyout BuildTaskMenu(TaskVM t)
     {
+        // 複数選択中の行では、選択全体への操作を出す(「選択した N 件を…」)
+        if (VM.IsBulk && VM.IsInSelection(t)) return BuildBulkMenu();
         var menu = new MenuFlyout();
         menu.Items.Add(MenuItem(t.IsFlagged ? "フラグを外す" : "フラグを付ける", t, TaskFlagMenu_Click));
         menu.Items.Add(MenuItem(t.IsToday ? "今日のタスクから外す" : "今日のタスクにする", t, TaskTodayMenu_Click));
@@ -50,12 +52,16 @@ public sealed partial class MainWindow
         {
             // 未分類は削除・名前の変更・並べ替え・セクションの追加ができない(D-025)
             menu.Items.Add(new MenuFlyoutItem { Text = "未分類(システムのグループ。削除・名前の変更はできません)", IsEnabled = false });
+            menu.Items.Add(new MenuFlyoutSeparator());
+            AddExportMenuItems(menu, n);
             return menu;
         }
         if (n.IsGroup) menu.Items.Add(MenuItem("セクションを追加", n, AddSection_Click));
         menu.Items.Add(MenuItem("名前を変更", n, RenameNode_Click));
         menu.Items.Add(MenuItem("上へ", n, MoveNodeUp_Click));
         menu.Items.Add(MenuItem("下へ", n, MoveNodeDown_Click));
+        menu.Items.Add(new MenuFlyoutSeparator());
+        AddExportMenuItems(menu, n);
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem("削除", n, DeleteNode_Click));
         return menu;

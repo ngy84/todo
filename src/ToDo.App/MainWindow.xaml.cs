@@ -139,8 +139,13 @@ public sealed partial class MainWindow : Window
                 break;
             case nameof(MainViewModel.SelectedTask):
                 Board.Select(VM.SelectedTask?.Id);
-                if (!ReferenceEquals(TaskList.SelectedItem, VM.SelectedTask))
+                // 複数選択中は、一覧の選択を VM から上書きしない(詳細が空なだけで、選択は残す)
+                if (!VM.IsBulk && !ReferenceEquals(TaskList.SelectedItem, VM.SelectedTask))
                     TaskList.SelectedItem = VM.SelectedTask;
+                break;
+            case nameof(MainViewModel.SelectedCount):
+                UpdateBulkPanel();
+                ApplyPaneLayout();
                 break;
         }
     }
@@ -273,6 +278,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void ApplyTaskListSource()
     {
+        VM.ClearSelectionState();   // 一覧を作り直すと選択は外れる(複数選択の一括操作パネルも閉じる)
         // 表示元を入れ替える間に起きる選択の変化(下記)は、ユーザーの操作ではないので無視する
         _applyingListSource = true;
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => _applyingListSource = false);
@@ -307,7 +313,8 @@ public sealed partial class MainWindow : Window
     {
         if (_applyingListSource) return;
         // 一覧から削除・再読込される際は null になるため、ユーザー操作時のみ反映
-        if (e.AddedItems.Count > 0 && e.AddedItems[0] is TaskVM t) VM.SelectedTask = t;
+        // 複数選択(Ctrl / Shift + クリック、Ctrl+A)に対応: 1 件なら詳細、2 件以上なら一括操作(M10)
+        VM.SetSelection(TaskList.SelectedItems.OfType<TaskVM>().ToList());
     }
 
     private async void TaskList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)

@@ -1,0 +1,73 @@
+namespace ToDo.Core.Models;
+
+/// <summary>ステータスの種別。完了判定・新規タスクの初期状態に使う。</summary>
+public enum StatusKind
+{
+    NotStarted = 0,
+    InProgress = 1,
+    Done = 2,
+}
+
+public class Group
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public string Color { get; set; } = "#808080";
+    public int SortOrder { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    public List<Section> Sections { get; set; } = new();
+    public List<Status> Statuses { get; set; } = new();
+}
+
+public class Section
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid GroupId { get; set; }
+    public Group? Group { get; set; }
+    public string Name { get; set; } = "";
+    public int SortOrder { get; set; }
+
+    public List<TaskItem> Tasks { get; set; } = new();
+}
+
+public class Status
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid GroupId { get; set; }
+    public Group? Group { get; set; }
+    public string Name { get; set; } = "";
+    public string Color { get; set; } = "#808080";
+    public StatusKind Kind { get; set; }
+    public int SortOrder { get; set; }
+}
+
+public class TaskItem
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid SectionId { get; set; }
+    public Section? Section { get; set; }
+    public Guid StatusId { get; set; }
+    public Status? Status { get; set; }
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    public int SortOrder { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public DateTime? CompletedAt { get; set; }
+
+    public List<Subtask> Subtasks { get; set; } = new();
+}
+
+/// <summary>サブタスク。タイトル・完了状態・メモのみ(D-003)。</summary>
+public class Subtask
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TaskId { get; set; }
+    public TaskItem? Task { get; set; }
+    public string Title { get; set; } = "";
+    public bool IsDone { get; set; }
+    public string Note { get; set; } = "";
+    public int SortOrder { get; set; }
+}

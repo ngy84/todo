@@ -1,0 +1,295 @@
+using System.ComponentModel;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using ToDo.App.ViewModels;
+using ToDo.Core.Models;
+using ToDo.Data;
+using Windows.System;
+
+namespace ToDo.App;
+
+public sealed partial class MainWindow : Window
+{
+    public MainViewModel VM { get; }
+
+    private bool _loadingDetail;
+    private bool _syncingTree;
+
+    public MainWindow(MainViewModel vm)
+    {
+        VM = vm;
+        InitializeComponent();
+        Title = "ToDo";
+        VM.PropertyChanged += VM_PropertyChanged;
+        Root.Loaded += async (_, _) => await Safe(() => VM.LoadAsync());
+    }
+
+    // ───────── 共通ヘルパー ─────────
+
+    /// <summary>業務ルール違反はダイアログで通知する。</summary>
+    private async Task Safe(Func<Task> action)
+    {
+        try { await action(); }
+        catch (TodoRuleException ex) { await ShowMessageAsync(ex.Message); }
+    }
+
+    private async Task ShowMessageAsync(string message)
+    {
+        await new ContentDialog
+        {
+            Title = "ToDo", Content = message, CloseButtonText = "OK", XamlRoot = Root.XamlRoot,
+        }.ShowAsync();
+    }
+
+    private async Task<bool> ConfirmAsync(string message, string primary = "削除")
+    {
+        var r = await new ContentDialog
+        {
+            Title = "確認", Content = message, PrimaryButtonText = primary, CloseButtonText = "キャンセル",
+            DefaultButton = ContentDialogButton.Close, XamlRoot = Root.XamlRoot,
+        }.ShowAsync();
+        return r == ContentDialogResult.Primary;
+    }
+
+    private async Task<string?> PromptAsync(string title, string initial = "")
+    {
+        var box = new TextBox { Text = initial, SelectionStart = initial.Length, MinWidth = 280 };
+        var dlg = new ContentDialog
+        {
+            Title = title, Content = box, PrimaryButtonText = "OK", CloseButtonText = "キャンセル",
+            DefaultButton = ContentDialogButton.Primary, XamlRoot = Root.XamlRoot,
+        };
+        var accepted = false;
+        // 開いた直後から入力できるよう、入力欄にフォーカスして既存の文字を選択状態にする
+        dlg.Opened += (_, _) => { box.Focus(FocusState.Programmatic); box.SelectAll(); };
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key != VirtualKey.Enter) return;
+            accepted = true;
+            dlg.Hide();
+        };
+        var r = await dlg.ShowAsync();
+        var text = box.Text.Trim();
+        return (r == ContentDialogResult.Primary || accepted) && text.Length > 0 ? text : null;
+    }
+
+    private static NavNode? NodeOf(object sender) => (sender as FrameworkElement)?.Tag as NavNode;
+
+    // ───────── VM 変更の反映 ─────────
+
+    private void VM_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(MainViewModel.SelectedNode):
+                SyncTreeSelection();
+                UpdateSectionHeader();
+                break;
+            case nameof(MainViewModel.CurrentTask):
+                FillDetail();
+                break;
+            case nameof(MainViewModel.SelectedTask):
+                if (!ReferenceEquals(TaskList.SelectedItem, VM.SelectedTask))
+                    TaskList.SelectedItem = VM.SelectedTask;
+                break;
+        }
+    }
+
+    private void SyncTreeSelection()
+    {
+        if (ReferenceEquals(NavTree.SelectedItem, VM.SelectedNode)) return;
+        _syncingTree = true;
+        try
+        {
+            NavTree.SelectedItem = VM.SelectedNode;
+        }
+        finally { _syncingTree = false; }
+    }
+
+    private void UpdateSectionHeader()
+    {
+        var n = VM.SelectedNode;
+        if (n == null) SectionTitle.Text = "セクションを選択してください";
+        else if (n.IsGroup) SectionTitle.Text = n.Name + "(セクションを選択してください)";
+        else
+        {
+            var g = VM.Nodes.FirstOrDefault(x => x.Id == n.GroupId);
+            SectionTitle.Text = g == null ? n.Name : $"{g.Name} / {n.Name}";
+        }
+        QuickAddBox.IsEnabled = n is { IsGroup: false };
+    }
+
+    private void FillDetail()
+    {
+        var t = VM.CurrentTask;
+        _loadingDetail = true;
+        try
+        {
+            DetailPanel.Visibility = t == null ? Visibility.Collapsed : Visibility.Visible;
+            if (t == null) return;
+            TitleBox.Text = t.Title;
+            DescBox.Text = t.Description;
+            StatusCombo.SelectedItem = VM.GroupStatuses.FirstOrDefault(s => s.Id == t.StatusId);
+        }
+        finally { _loadingDetail = false; }
+    }
+
+    // ───────── グループ / セクション ─────────
+
+    private void NavTree_SelectionChanged(TreeView sender, TreeViewSelectionChangedEventArgs args)
+    {
+        if (_syncingTree || args.AddedItems.Count == 0) return;
+        if (args.AddedItems[0] is NavNode node) VM.SelectedNode = node;
+    }
+
+    private async void AddGroupButton_Click(object sender, RoutedEventArgs e)
+    {
+        var name = await PromptAsync("グループ名");
+        if (name != null) await Safe(() => VM.AddGroupAsync(name));
+    }
+
+    private async void AddSection_Click(object sender, RoutedEventArgs e)
+    {
+        if (NodeOf(sender) is not { IsGroup: true } g) return;
+        var name = await PromptAsync("セクション名");
+        if (name != null) await Safe(() => VM.AddSectionAsync(g.Id, name));
+    }
+
+    private async void RenameNode_Click(object sender, RoutedEventArgs e)
+    {
+        if (NodeOf(sender) is not { } n) return;
+        var name = await PromptAsync("名前を変更", n.Name);
+        if (name != null) await Safe(() => VM.RenameAsync(n, name));
+        UpdateSectionHeader();
+    }
+
+    private async void DeleteNode_Click(object sender, RoutedEventArgs e)
+    {
+        if (NodeOf(sender) is not { } n) return;
+        var msg = n.IsGroup
+            ? $"グループ「{n.Name}」と、配下のすべてのセクション・タスク・サブタスクを削除します。"
+            : $"セクション「{n.Name}」と、配下のすべてのタスク・サブタスクを削除します。";
+        if (await ConfirmAsync(msg)) await Safe(() => VM.DeleteAsync(n));
+    }
+
+    private async void MoveNodeUp_Click(object sender, RoutedEventArgs e)
+    {
+        if (NodeOf(sender) is { } n) await Safe(() => VM.MoveNodeAsync(n, -1));
+    }
+
+    private async void MoveNodeDown_Click(object sender, RoutedEventArgs e)
+    {
+        if (NodeOf(sender) is { } n) await Safe(() => VM.MoveNodeAsync(n, +1));
+    }
+
+    // ───────── タスク一覧 ─────────
+
+    private async void QuickAddBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter) return;
+        var title = QuickAddBox.Text.Trim();
+        if (title.Length == 0) return;
+        QuickAddBox.Text = "";
+        await Safe(() => VM.AddTaskAsync(title));
+    }
+
+    private async void HideDoneToggle_Click(object sender, RoutedEventArgs e)
+    {
+        VM.HideDone = HideDoneToggle.IsChecked == true;
+        await Safe(() => VM.ReloadTasksAsync());
+    }
+
+    private void TaskList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // 一覧から削除・再読込される際は null になるため、ユーザー操作時のみ反映
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is TaskVM t) VM.SelectedTask = t;
+    }
+
+    private async void TaskList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args) =>
+        await Safe(() => VM.SaveTaskOrderAsync());
+
+    private async void TaskCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { Tag: TaskVM t } cb)
+            await Safe(() => VM.SetDoneAsync(t, cb.IsChecked == true));
+    }
+
+    private async void DeleteTask_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: TaskVM t }) return;
+        if (await ConfirmAsync($"タスク「{t.Title}」とそのサブタスクを削除します。"))
+            await Safe(() => VM.DeleteTaskAsync(t.Id));
+    }
+
+    private async void MoveTask_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: TaskVM t }) return;
+        var items = VM.AllSections().Where(s => s.SectionId != VM.CurrentSection?.Id).ToList();
+        if (items.Count == 0) { await ShowMessageAsync("移動先のセクションがありません。"); return; }
+
+        var combo = new ComboBox { ItemsSource = items.Select(i => i.Label).ToList(), SelectedIndex = 0, MinWidth = 280 };
+        var dlg = new ContentDialog
+        {
+            Title = "移動先のセクション", Content = combo, PrimaryButtonText = "移動", CloseButtonText = "キャンセル",
+            DefaultButton = ContentDialogButton.Primary, XamlRoot = Root.XamlRoot,
+        };
+        if (await dlg.ShowAsync() != ContentDialogResult.Primary || combo.SelectedIndex < 0) return;
+        var target = items[combo.SelectedIndex].SectionId;
+        await Safe(() => VM.MoveTaskAsync(t.Id, target));
+    }
+
+    // ───────── 詳細ペイン ─────────
+
+    private async void DetailBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loadingDetail || VM.CurrentTask == null) return;
+        if (string.IsNullOrWhiteSpace(TitleBox.Text)) { TitleBox.Text = VM.CurrentTask.Title; return; }
+        await Safe(() => VM.SaveTaskAsync(TitleBox.Text, DescBox.Text));
+    }
+
+    private async void StatusCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingDetail || VM.CurrentTask == null || e.AddedItems.Count == 0) return;
+        if (e.AddedItems[0] is not Status st || st.Id == VM.CurrentTask.StatusId) return;
+        var id = VM.CurrentTask.Id;
+        await Safe(() => VM.SetStatusAsync(id, st.Id));
+    }
+
+    private async void SubtaskAddBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter) return;
+        var title = SubtaskAddBox.Text.Trim();
+        if (title.Length == 0) return;
+        SubtaskAddBox.Text = "";
+        await Safe(() => VM.AddSubtaskAsync(title));
+    }
+
+    private async void SubtaskCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { Tag: SubtaskVM s } cb) return;
+        var allDone = false;
+        await Safe(async () => allDone = await VM.SetSubtaskDoneAsync(s, cb.IsChecked == true));
+        // 親は自動完了しない。提案のみ(仕様 3)
+        if (allDone && VM.SelectedTask is { } parent &&
+            await ConfirmAsync("すべてのサブタスクが完了しました。タスクも完了にしますか?", "完了にする"))
+            await Safe(() => VM.SetDoneAsync(parent, true));
+    }
+
+    private async void SubtaskTitle_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox { Tag: SubtaskVM s } box)
+        {
+            if (string.IsNullOrWhiteSpace(box.Text)) { box.Text = s.Title; return; }
+            await Safe(() => VM.RenameSubtaskAsync(s, box.Text));
+        }
+    }
+
+    private async void SubtaskDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: SubtaskVM s }) await Safe(() => VM.DeleteSubtaskAsync(s));
+    }
+
+    private async void SubtaskList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args) =>
+        await Safe(() => VM.SaveSubtaskOrderAsync());
+}

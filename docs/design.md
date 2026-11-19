@@ -124,3 +124,9 @@ AppSetting(key, value)
 - `.gitignore`: .NET / Visual Studio 標準(bin, obj, .vs, *.user, パッケージ出力)。
 - バイナリ(画像等)は原則コミットしない。
 - バージョン: `vX.Y.Z` 表記、メジャーは指示があるまで 0(D-012)。リリース時に git タグ `vX.Y.Z` を付与し、csproj の `Version` と MSIX の `Package.appxmanifest`(`X.Y.Z.0`)を一致させる。
+
+## 8. v0.1.0 実装との差異メモ
+
+- ステータス/タスク等のユースケースは、Core に純粋ロジック `StatusRules`(種別制約・マッピング)、Data に `TodoService`(EF Core を使うユースケース層)として実装した。4.1 の `StatusService` は `StatusRules` + `TodoService` に分割されている。
+- 繰り返し・通知など DB に依存しない計算は引き続き Core に置く方針は変更なし。
+- App は `MainViewModel`(状態と操作)+ `MainWindow`(ダイアログ等の UI 依存処理)の構成。x:Bind の Converter は Window ルート配下の DataTemplate で使えない(WinUI 3 の制約)ため、表示用プロパティ(打ち消し線・不透明度)は ViewModel に持たせている。

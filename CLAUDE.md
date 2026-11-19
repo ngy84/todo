@@ -37,3 +37,12 @@ Windows ネイティブのタスク管理アプリ(WinUI 3 / C# / .NET 8 / SQLit
 - ブランチ: `main` + `feature/<名前>`。コミットは Conventional Commits(`feat:` `fix:` `docs:` `refactor:` `test:` `chore:`)。
 - コミット・push はユーザーの指示があったときだけ行う。
 - bin/obj、DB ファイル、バイナリはコミットしない。
+
+## ビルド・テスト・実行
+
+- ビルド: `dotnet build ToDo.sln`(App 単体は `dotnet build src/ToDo.App -p:Platform=x64`)
+- テスト: `dotnet test ToDo.sln`
+- 実行: `src/ToDo.App/bin/x64/Debug/net8.0-windows10.0.19041.0/ToDo.exe`
+  - 環境変数 `TODO_DATA_DIR` でデータ保存先を変更できる(検証時は一時フォルダを指定し、本番データを触らない)。
+- マイグレーション追加: `dotnet tool restore` → `dotnet ef migrations add <名前> -p src/ToDo.Data -o Migrations`
+- 変更履歴は `CHANGELOG.md` に追記する。

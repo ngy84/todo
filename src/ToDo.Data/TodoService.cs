@@ -11,15 +11,20 @@ public class TodoRuleException : Exception
 }
 
 /// <summary>グループ/セクション/ステータス/タスク/サブタスクのユースケース。</summary>
-public class TodoService
+public partial class TodoService
 {
     private readonly IDbContextFactory<TodoDbContext> _factory;
     private readonly Func<DateTime> _now;
 
-    public TodoService(IDbContextFactory<TodoDbContext> factory, Func<DateTime>? now = null)
+    private readonly Func<DateTime> _localNow;
+
+    /// <param name="now">更新日時などに使う UTC 現在時刻。</param>
+    /// <param name="localNow">期限判定(今日・期限切れ)に使うローカル現在時刻。</param>
+    public TodoService(IDbContextFactory<TodoDbContext> factory, Func<DateTime>? now = null, Func<DateTime>? localNow = null)
     {
         _factory = factory;
         _now = now ?? (() => DateTime.UtcNow);
+        _localNow = localNow ?? (() => DateTime.Now);
     }
 
     // ───────── Group ─────────
@@ -200,7 +205,7 @@ public class TodoService
     {
         await using var db = await _factory.CreateDbContextAsync();
         var tasks = await db.Tasks.AsNoTracking()
-            .Include(t => t.Status).Include(t => t.Subtasks)
+            .Include(t => t.Status).Include(t => t.Subtasks).Include(t => t.Tags)
             .Where(t => t.SectionId == sectionId).ToListAsync();
         foreach (var t in tasks) t.Subtasks = t.Subtasks.OrderBy(s => s.SortOrder).ToList();
         return tasks.OrderBy(t => t.SortOrder).ToList();
@@ -209,7 +214,7 @@ public class TodoService
     public async Task<TaskItem?> GetTaskAsync(Guid id)
     {
         await using var db = await _factory.CreateDbContextAsync();
-        var t = await db.Tasks.AsNoTracking().Include(x => x.Status).Include(x => x.Subtasks)
+        var t = await db.Tasks.AsNoTracking().Include(x => x.Status).Include(x => x.Subtasks).Include(x => x.Tags).Include(x => x.Section)
             .FirstOrDefaultAsync(x => x.Id == id);
         if (t != null) t.Subtasks = t.Subtasks.OrderBy(s => s.SortOrder).ToList();
         return t;

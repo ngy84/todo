@@ -13,18 +13,47 @@
             <ColumnDefinition Width="360" />
         </Grid.ColumnDefinitions>
 
-        <!-- 左ペイン: グループ / セクション -->
-        <Grid Grid.Column="0" Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="8">
+        <!-- 左ペイン: スマートビュー / タグ / グループ・セクション -->
+        <Grid Grid.Column="0" Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="8" RowSpacing="4">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Grid Margin="4,4,4,8">
-                <TextBlock Text="グループ" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
+
+            <ListView x:Name="SmartViewList" Grid.Row="0" ItemsSource="{x:Bind VM.SmartViews}"
+                      SelectionMode="Single" SelectionChanged="SmartViewList_SelectionChanged"
+                      AutomationProperties.Name="ビュー">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SmartViewItem">
+                        <TextBlock Text="{x:Bind Label, Mode=OneWay}" />
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <Grid Grid.Row="1" Margin="4,8,4,0">
+                <TextBlock Text="タグ" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                <CheckBox x:Name="TagMatchAllCheck" Content="すべて一致" HorizontalAlignment="Right" MinWidth="0"
+                          Click="TagMatchAllCheck_Click" AutomationProperties.Name="タグをすべて含む" />
+            </Grid>
+            <ListView x:Name="TagFilterList" Grid.Row="2" ItemsSource="{x:Bind VM.Tags}"
+                      SelectionMode="Multiple" MaxHeight="150" SelectionChanged="TagFilterList_SelectionChanged"
+                      AutomationProperties.Name="タグで絞り込み">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="models:Tag">
+                        <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <Grid Grid.Row="3" Margin="4,8,4,4">
+                <TextBlock Text="グループ" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                 <Button x:Name="AddGroupButton" Content="＋ グループ" HorizontalAlignment="Right"
                         Click="AddGroupButton_Click" AutomationProperties.Name="グループを追加" />
             </Grid>
-            <TreeView x:Name="NavTree" Grid.Row="1" ItemsSource="{x:Bind VM.Nodes}"
+            <TreeView x:Name="NavTree" Grid.Row="4" ItemsSource="{x:Bind VM.Nodes}"
                       SelectionMode="Single" SelectionChanged="NavTree_SelectionChanged">
                 <TreeView.ItemTemplate>
                     <DataTemplate x:DataType="vm:NavNode">
@@ -52,18 +81,22 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <Grid>
-                <TextBlock x:Name="SectionTitle" Text="セクションを選択してください"
+                <TextBlock x:Name="SectionTitle" Text="{x:Bind VM.HeaderText, Mode=OneWay}"
                            Style="{StaticResource TitleTextBlockStyle}" TextTrimming="CharacterEllipsis"
                            Margin="0,0,140,0" />
                 <ToggleButton x:Name="HideDoneToggle" Content="完了を隠す" HorizontalAlignment="Right"
                               Click="HideDoneToggle_Click" />
             </Grid>
-            <TextBox x:Name="QuickAddBox" Grid.Row="1" PlaceholderText="タスクを追加して Enter" IsEnabled="False"
+            <TextBox x:Name="SearchBox" Grid.Row="1" PlaceholderText="検索(タイトル・説明・サブタスク・タグ)"
+                     TextChanged="SearchBox_TextChanged" AutomationProperties.Name="検索" />
+            <TextBox x:Name="QuickAddBox" Grid.Row="2" PlaceholderText="タスクを追加して Enter"
+                     IsEnabled="{x:Bind VM.CanQuickAdd, Mode=OneWay}"
                      KeyDown="QuickAddBox_KeyDown" AutomationProperties.Name="タスクを追加" />
-            <ListView x:Name="TaskList" Grid.Row="2" ItemsSource="{x:Bind VM.Tasks}"
+            <ListView x:Name="TaskList" Grid.Row="3" ItemsSource="{x:Bind VM.Tasks}"
                       SelectionMode="Single" SelectionChanged="TaskList_SelectionChanged"
                       CanReorderItems="True" CanDragItems="True" AllowDrop="True"
                       DragItemsCompleted="TaskList_DragItemsCompleted">
@@ -72,19 +105,37 @@
                         <Grid ColumnSpacing="8" Padding="0,2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <CheckBox Tag="{x:Bind}" IsChecked="{x:Bind IsDone, Mode=OneWay}"
                                       Click="TaskCheck_Click" MinWidth="0" AutomationProperties.Name="完了" />
-                            <TextBlock Grid.Column="1" Text="{x:Bind Title, Mode=OneWay}"
-                                       TextDecorations="{x:Bind TitleDecorations, Mode=OneWay}"
-                                       Opacity="{x:Bind TitleOpacity, Mode=OneWay}"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="2" Text="{x:Bind Progress, Mode=OneWay}" VerticalAlignment="Center"
+                            <Button Grid.Column="1" Tag="{x:Bind}" Content="{x:Bind FlagGlyph, Mode=OneWay}"
+                                    Opacity="{x:Bind FlagOpacity, Mode=OneWay}" Click="TaskFlag_Click"
+                                    Background="Transparent" BorderThickness="0" Padding="6,2"
+                                    AutomationProperties.Name="フラグ" />
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind Title, Mode=OneWay}"
+                                           TextDecorations="{x:Bind TitleDecorations, Mode=OneWay}"
+                                           Opacity="{x:Bind TitleOpacity, Mode=OneWay}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{x:Bind SubText, Mode=OneWay}" Visibility="{x:Bind HasSubText, Mode=OneWay}"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="3" Text="{x:Bind DueText, Mode=OneWay}" VerticalAlignment="Center"
+                                       Visibility="{x:Bind ShowDue, Mode=OneWay}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Grid.Column="3" Text="{x:Bind StatusName, Mode=OneWay}" VerticalAlignment="Center"
+                            <TextBlock Grid.Column="3" Text="{x:Bind DueText, Mode=OneWay}" VerticalAlignment="Center"
+                                       Visibility="{x:Bind ShowOverdue, Mode=OneWay}"
+                                       Foreground="#D13438" FontWeight="SemiBold" ToolTipService.ToolTip="期限切れ" />
+                            <TextBlock Grid.Column="4" Text="{x:Bind Progress, Mode=OneWay}" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Grid.Column="5" Text="{x:Bind StatusName, Mode=OneWay}" VerticalAlignment="Center"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <Grid.ContextFlyout>
                                 <MenuFlyout>
@@ -102,9 +153,64 @@
         <ScrollViewer Grid.Column="2" Background="{ThemeResource LayerFillColorDefaultBrush}">
             <StackPanel x:Name="DetailPanel" Padding="16" Spacing="12" Visibility="Collapsed">
                 <TextBox x:Name="TitleBox" Header="タイトル" LostFocus="DetailBox_LostFocus" />
-                <ComboBox x:Name="StatusCombo" Header="ステータス" HorizontalAlignment="Stretch"
-                          ItemsSource="{x:Bind VM.GroupStatuses}" DisplayMemberPath="Name"
-                          SelectionChanged="StatusCombo_SelectionChanged" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="StatusCombo" Header="ステータス" HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind VM.GroupStatuses}" DisplayMemberPath="Name"
+                              SelectionChanged="StatusCombo_SelectionChanged" />
+                    <ToggleButton x:Name="FlagToggle" Grid.Column="1" Content="⚑ フラグ" VerticalAlignment="Bottom"
+                                  Click="FlagToggle_Click" AutomationProperties.Name="フラグ" />
+                </Grid>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="期限" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CalendarDatePicker x:Name="DuePicker" PlaceholderText="期限なし" HorizontalAlignment="Stretch"
+                                            DateChanged="DuePicker_DateChanged" AutomationProperties.Name="期限の日付" />
+                        <Button Grid.Column="1" Content="解除" Click="DueClear_Click" AutomationProperties.Name="期限を解除" />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox x:Name="DueTimeCheck" Content="時刻を指定" MinWidth="0" Click="DueTimeCheck_Click" />
+                        <TimePicker x:Name="DueTimePicker" Grid.Column="1" ClockIdentifier="24HourClock"
+                                    MinuteIncrement="5" Visibility="Collapsed" TimeChanged="DueTimePicker_TimeChanged"
+                                    AutomationProperties.Name="期限の時刻" />
+                    </Grid>
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="タグ" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ItemsControl ItemsSource="{x:Bind VM.TaskTags}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:Tag">
+                                <Grid ColumnSpacing="4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <Button Grid.Column="1" Tag="{x:Bind}" Content="✕" Click="TagRemove_Click"
+                                            Background="Transparent" BorderThickness="0"
+                                            AutomationProperties.Name="タグを外す" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <AutoSuggestBox x:Name="TagBox" PlaceholderText="タグを追加して Enter" QueryIcon="Add"
+                                    TextChanged="TagBox_TextChanged" QuerySubmitted="TagBox_QuerySubmitted"
+                                    AutomationProperties.Name="タグを追加" />
+                </StackPanel>
+
                 <TextBox x:Name="DescBox" Header="説明" AcceptsReturn="True" TextWrapping="Wrap"
                          MinHeight="100" LostFocus="DetailBox_LostFocus" />
                 <TextBlock Text="サブタスク" Style="{StaticResource BodyStrongTextBlockStyle}" />

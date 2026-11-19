@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using ToDo.Core;
 using ToDo.Core.Models;
 
 namespace ToDo.App.ViewModels;
@@ -15,6 +17,25 @@ public partial class NavNode : ObservableObject
     [ObservableProperty] private bool _isExpanded = true;
 
     public ObservableCollection<NavNode> Children { get; } = new();
+}
+
+/// <summary>左ペインのスマートビュー(今日 / 期限切れ / フラグ付き / すべて)。</summary>
+public partial class SmartViewItem : ObservableObject
+{
+    public SmartViewItem(SmartView view, string name)
+    {
+        View = view;
+        Name = name;
+    }
+
+    public SmartView View { get; }
+    public string Name { get; }
+
+    [ObservableProperty] private int _count;
+
+    public string Label => Count > 0 ? $"{Name}  ({Count})" : Name;
+
+    partial void OnCountChanged(int value) => OnPropertyChanged(nameof(Label));
 }
 
 public partial class SubtaskVM : ObservableObject
@@ -33,9 +54,14 @@ public partial class SubtaskVM : ObservableObject
 
 public partial class TaskVM : ObservableObject
 {
-    public TaskVM(TaskItem t)
+    private static readonly CultureInfo Ja = new("ja-JP");
+
+    private readonly bool _showLocation;
+
+    public TaskVM(TaskItem t, bool showLocation = false)
     {
         Id = t.Id;
+        _showLocation = showLocation;
         Update(t);
     }
 
@@ -49,6 +75,24 @@ public partial class TaskVM : ObservableObject
     [ObservableProperty] private Windows.UI.Text.TextDecorations _titleDecorations;
     [ObservableProperty] private double _titleOpacity = 1.0;
 
+    [ObservableProperty] private bool _flag;
+    [ObservableProperty] private string _flagGlyph = "⚐";
+    [ObservableProperty] private double _flagOpacity = 0.35;
+
+    [ObservableProperty] private string _dueText = "";
+    [ObservableProperty] private bool _showDue;
+    [ObservableProperty] private bool _showOverdue;
+
+    [ObservableProperty] private string _tagsText = "";
+    [ObservableProperty] private bool _hasTags;
+
+    /// <summary>「グループ / セクション」(横断ビューで所属を示す)。</summary>
+    [ObservableProperty] private string _location = "";
+
+    /// <summary>タイトル下の補助行(横断ビューでは所属 + タグ)。</summary>
+    [ObservableProperty] private string _subText = "";
+    [ObservableProperty] private bool _hasSubText;
+
     public void Update(TaskItem t)
     {
         Title = t.Title;
@@ -59,5 +103,29 @@ public partial class TaskVM : ObservableObject
         StatusName = t.Status?.Name ?? "";
         HasSubtasks = t.Subtasks.Count > 0;
         Progress = HasSubtasks ? $"{t.Subtasks.Count(s => s.IsDone)}/{t.Subtasks.Count}" : "";
+
+        Flag = t.Flag;
+        FlagGlyph = t.Flag ? "⚑" : "⚐";
+        FlagOpacity = t.Flag ? 1.0 : 0.35;
+
+        DueText = FormatDue(t.DueDate, t.DueHasTime);
+        var overdue = DueRules.IsOverdue(t.DueDate, t.DueHasTime, DateTime.Now, IsDone);
+        ShowOverdue = overdue;
+        ShowDue = t.DueDate != null && !overdue;
+
+        var tags = t.Tags.OrderBy(g => g.Name).Select(g => "#" + g.Name).ToList();
+        TagsText = string.Join(" ", tags);
+        HasTags = tags.Count > 0;
+
+        Location = t.Section?.Group is { } g2 ? $"{g2.Name} / {t.Section.Name}" : Location;
+        SubText = string.Join("   ", new[] { _showLocation ? Location : "", TagsText }.Where(s => s.Length > 0));
+        HasSubText = SubText.Length > 0;
+    }
+
+    public static string FormatDue(DateTime? due, bool hasTime)
+    {
+        if (due is not { } d) return "";
+        var date = d.Year == DateTime.Now.Year ? d.ToString("M/d(ddd)", Ja) : d.ToString("yyyy/M/d(ddd)", Ja);
+        return hasTime ? $"{date} {d:HH:mm}" : date;
     }
 }

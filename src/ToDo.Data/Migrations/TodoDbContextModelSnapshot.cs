@@ -17,6 +17,21 @@ namespace ToDo.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "8.0.34");
 
+            modelBuilder.Entity("TaskTag", b =>
+                {
+                    b.Property<Guid>("TagsId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TasksId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("TagsId", "TasksId");
+
+                    b.HasIndex("TasksId");
+
+                    b.ToTable("TaskTag");
+                });
+
             modelBuilder.Entity("ToDo.Core.Models.Group", b =>
                 {
                     b.Property<Guid>("Id")
@@ -128,6 +143,29 @@ namespace ToDo.Data.Migrations
                     b.ToTable("Subtasks");
                 });
 
+            modelBuilder.Entity("ToDo.Core.Models.Tag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Tags");
+                });
+
             modelBuilder.Entity("ToDo.Core.Models.TaskItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -143,6 +181,15 @@ namespace ToDo.Data.Migrations
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("DueHasTime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Flag")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid>("SectionId")
                         .HasColumnType("TEXT");
@@ -162,11 +209,28 @@ namespace ToDo.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DueDate");
+
                     b.HasIndex("StatusId");
 
                     b.HasIndex("SectionId", "SortOrder");
 
                     b.ToTable("Tasks", (string)null);
+                });
+
+            modelBuilder.Entity("TaskTag", b =>
+                {
+                    b.HasOne("ToDo.Core.Models.Tag", null)
+                        .WithMany()
+                        .HasForeignKey("TagsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ToDo.Core.Models.TaskItem", null)
+                        .WithMany()
+                        .HasForeignKey("TasksId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ToDo.Core.Models.Section", b =>

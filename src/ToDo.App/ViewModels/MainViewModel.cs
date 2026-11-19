@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using ToDo.Core;
 using ToDo.Core.Models;
 using ToDo.Data;
 
@@ -10,21 +11,49 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly TodoService _svc;
 
-    public MainViewModel(TodoService svc) => _svc = svc;
+    // 一覧の再読込が重なったとき、古い結果を捨てるための世代番号
+    private int _reloadVersion;
+    private readonly HashSet<Guid> _filterTagIds = new();
+
+    public MainViewModel(TodoService svc)
+    {
+        _svc = svc;
+        SmartViews = new ObservableCollection<SmartViewItem>
+        {
+            new(SmartView.Today, "今日"),
+            new(SmartView.Overdue, "期限切れ"),
+            new(SmartView.Flagged, "フラグ付き"),
+            new(SmartView.All, "すべて"),
+        };
+    }
+
     public ObservableCollection<NavNode> Nodes { get; } = new();
+    public ObservableCollection<SmartViewItem> SmartViews { get; }
+    public ObservableCollection<Tag> Tags { get; } = new();
     public ObservableCollection<TaskVM> Tasks { get; } = new();
     public ObservableCollection<SubtaskVM> Subtasks { get; } = new();
     public ObservableCollection<Status> GroupStatuses { get; } = new();
+    public ObservableCollection<Tag> TaskTags { get; } = new();
 
     [ObservableProperty] private NavNode? _selectedNode;
+    [ObservableProperty] private SmartViewItem? _selectedView;
     [ObservableProperty] private TaskVM? _selectedTask;
-    [ObservableProperty] private string _hideDoneLabel = "";
     [ObservableProperty] private bool _hideDone;
+    [ObservableProperty] private string _keyword = "";
+    [ObservableProperty] private bool _tagMatchAll;
+    [ObservableProperty] private string _headerText = HeaderEmpty;
+    [ObservableProperty] private bool _canQuickAdd;
+    [ObservableProperty] private bool _showLocation;
 
-    /// <summary>選択中のセクション(グループ選択時は null)。</summary>
-    public NavNode? CurrentSection => SelectedNode is { IsGroup: false } n ? n : null;
+    private const string HeaderEmpty = "セクションまたはビューを選択してください";
+
+    /// <summary>選択中のセクション(グループ選択時・ビュー選択時は null)。</summary>
+    public NavNode? CurrentSection => SelectedView == null && SelectedNode is { IsGroup: false } n ? n : null;
 
     public TaskItem? CurrentTask { get; private set; }
+
+    /// <summary>タグ・キーワードで絞り込み中か。</summary>
+    private bool HasFilter => _filterTagIds.Count > 0 || !string.IsNullOrWhiteSpace(Keyword);
 
     // ───────── 読み込み ─────────
 
@@ -46,6 +75,8 @@ public partial class MainViewModel : ObservableObject
             ? Nodes.SelectMany(g => g.Children).FirstOrDefault(s => s.Id == sid)
             : SelectedNode is { } cur ? FindNode(cur.Id) : null;
         if (toSelect != null) Nodes.First(g => g.Id == toSelect.GroupId).IsExpanded = true;
+
+        await ReloadTagsAsync();
 
         var changed = !ReferenceEquals(SelectedNode, toSelect);
         SelectedNode = toSelect;
@@ -81,24 +112,72 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>現在の選択(ビュー or セクション)と絞り込み条件から一覧用フィルターを作る。表示対象が無ければ null。</summary>
+    private TaskFilter? BuildFilter()
+    {
+        var f = new TaskFilter
+        {
+            TagIds = _filterTagIds.ToList(),
+            TagMode = TagMatchAll ? TagMatchMode.All : TagMatchMode.Any,
+            Keyword = Keyword,
+            HideDone = HideDone,
+        };
+        if (SelectedView is { } v) f.View = v.View;
+        else if (CurrentSection is { } s) f.SectionId = s.Id;
+        else if (HasFilter) f.View = SmartView.All;       // 選択なしでも検索・タグ絞り込みは全体が対象
+        else return null;
+        return f;
+    }
+
+    private string BuildHeader()
+    {
+        if (SelectedView is { } v) return v.Name;
+        if (CurrentSection is { } s)
+        {
+            var g = Nodes.FirstOrDefault(x => x.Id == s.GroupId);
+            return g == null ? s.Name : $"{g.Name} / {s.Name}";
+        }
+        if (SelectedNode is { IsGroup: true } grp) return grp.Name + "(セクションを選択してください)";
+        return HasFilter ? "検索結果" : HeaderEmpty;
+    }
+
     public async Task ReloadTasksAsync()
     {
+        var version = ++_reloadVersion;
         var keep = SelectedTask?.Id;
+        var filter = BuildFilter();
+        var items = filter == null ? new List<TaskItem>() : await _svc.QueryTasksAsync(filter);
+        if (version != _reloadVersion) return;   // より新しい再読込が始まっている
+
+        // 横断ビュー(ビュー選択・検索)では、各行に所属(グループ / セクション)を表示する
+        var showLocation = SelectedView != null || CurrentSection == null;
         Tasks.Clear();
-        if (CurrentSection is { } sec)
-        {
-            foreach (var t in await _svc.GetTasksAsync(sec.Id))
-            {
-                if (HideDone && t.Status?.Kind == StatusKind.Done && t.Id != keep) continue;
-                Tasks.Add(new TaskVM(t));
-            }
-        }
+        foreach (var t in items) Tasks.Add(new TaskVM(t, showLocation));
+        ShowLocation = showLocation;
+        HeaderText = BuildHeader();
+        CanQuickAdd = CurrentSection != null;
+
         SelectedTask = Tasks.FirstOrDefault(t => t.Id == keep);
         if (SelectedTask == null) await LoadDetailAsync(null);
+        await RefreshCountsAsync();
+    }
+
+    public async Task RefreshCountsAsync()
+    {
+        foreach (var item in SmartViews) item.Count = await _svc.CountAsync(item.View);
     }
 
     partial void OnSelectedNodeChanged(NavNode? value)
     {
+        // ツリーとスマートビューは排他的に選択する
+        if (value != null && SelectedView != null) SelectedView = null;
+        SelectedTask = null;
+        _ = ReloadTasksAsync();
+    }
+
+    partial void OnSelectedViewChanged(SmartViewItem? value)
+    {
+        if (value != null && SelectedNode != null) SelectedNode = null;
         SelectedTask = null;
         _ = ReloadTasksAsync();
     }
@@ -109,14 +188,48 @@ public partial class MainViewModel : ObservableObject
     {
         Subtasks.Clear();
         GroupStatuses.Clear();
+        TaskTags.Clear();
         CurrentTask = taskId == null ? null : await _svc.GetTaskAsync(taskId.Value);
         if (CurrentTask != null)
         {
             foreach (var s in CurrentTask.Subtasks) Subtasks.Add(new SubtaskVM(s));
-            var groupId = SelectedNode?.GroupId ?? Guid.Empty;
+            foreach (var g in CurrentTask.Tags.OrderBy(g => g.Name)) TaskTags.Add(g);
+            var groupId = CurrentTask.Section?.GroupId ?? Guid.Empty;
             foreach (var st in await _svc.GetStatusesAsync(groupId)) GroupStatuses.Add(st);
         }
         OnPropertyChanged(nameof(CurrentTask));
+    }
+
+    // ───────── 絞り込み(タグ・キーワード) ─────────
+
+    public async Task SetKeywordAsync(string keyword)
+    {
+        keyword = (keyword ?? "").Trim();
+        if (keyword == Keyword) return;
+        Keyword = keyword;
+        await ReloadTasksAsync();
+    }
+
+    public async Task SetTagFilterAsync(IEnumerable<Guid> tagIds, bool matchAll)
+    {
+        _filterTagIds.Clear();
+        foreach (var id in tagIds) _filterTagIds.Add(id);
+        TagMatchAll = matchAll;
+        await ReloadTasksAsync();
+    }
+
+    public async Task ReloadTagsAsync()
+    {
+        var tags = await _svc.GetTagsAsync();
+        // 選択(絞り込み)状態を保つため、コレクションは作り直さず差分で同期する
+        for (var i = Tags.Count - 1; i >= 0; i--)
+            if (!tags.Any(t => t.Id == Tags[i].Id)) Tags.RemoveAt(i);
+        for (var i = 0; i < tags.Count; i++)
+        {
+            var existing = Tags.FirstOrDefault(t => t.Id == tags[i].Id);
+            if (existing == null) Tags.Insert(i, tags[i]);
+        }
+        _filterTagIds.RemoveWhere(id => tags.All(t => t.Id != id));
     }
 
     // ───────── グループ/セクション ─────────
@@ -138,6 +251,7 @@ public partial class MainViewModel : ObservableObject
         if (node.IsGroup) await _svc.RenameGroupAsync(node.Id, name);
         else await _svc.RenameSectionAsync(node.Id, name);
         node.Name = name.Trim();
+        HeaderText = BuildHeader();
     }
 
     public async Task DeleteAsync(NavNode node)
@@ -182,6 +296,12 @@ public partial class MainViewModel : ObservableObject
         await RefreshTaskAsync(vm.Id);
     }
 
+    public async Task ToggleFlagAsync(TaskVM vm)
+    {
+        await _svc.SetFlagAsync(vm.Id, !vm.Flag);
+        await RefreshTaskAsync(vm.Id);
+    }
+
     public async Task SaveTaskAsync(string title, string description)
     {
         if (CurrentTask == null || string.IsNullOrWhiteSpace(title)) return;
@@ -194,6 +314,33 @@ public partial class MainViewModel : ObservableObject
     {
         await _svc.SetTaskStatusAsync(taskId, statusId);
         await RefreshTaskAsync(taskId);
+    }
+
+    /// <summary>期限を設定する(date が null で解除)。time が null なら日付のみ。</summary>
+    public async Task SetDueAsync(DateTime? date, TimeSpan? time)
+    {
+        if (CurrentTask == null) return;
+        var id = CurrentTask.Id;
+        DateTime? due = date is { } d ? d.Date + (time ?? TimeSpan.Zero) : null;
+        await _svc.SetDueAsync(id, due, hasTime: time != null && due != null);
+        await RefreshTaskAsync(id);
+    }
+
+    public async Task AddTagAsync(string name)
+    {
+        if (CurrentTask == null || string.IsNullOrWhiteSpace(name)) return;
+        var id = CurrentTask.Id;
+        await _svc.AddTagToTaskAsync(id, name);
+        await ReloadTagsAsync();
+        await RefreshTaskAsync(id);
+    }
+
+    public async Task RemoveTagAsync(Tag tag)
+    {
+        if (CurrentTask == null) return;
+        var id = CurrentTask.Id;
+        await _svc.RemoveTagFromTaskAsync(id, tag.Id);
+        await RefreshTaskAsync(id);
     }
 
     public async Task DeleteTaskAsync(Guid taskId)
@@ -210,17 +357,32 @@ public partial class MainViewModel : ObservableObject
         await ReloadTasksAsync();
     }
 
+    /// <summary>手動の並べ替え(ドラッグ&ドロップ)が有効か。絞り込み・完了非表示中は無効。</summary>
+    public bool CanReorder => CurrentSection != null && !HasFilter && !HideDone;
+
     /// <summary>ドラッグ&ドロップ後の表示順を保存する。</summary>
     public Task SaveTaskOrderAsync() =>
-        CurrentSection is { } sec ? _svc.ReorderTasksAsync(sec.Id, Tasks.Select(t => t.Id).ToList()) : Task.CompletedTask;
+        CurrentSection is { } sec && CanReorder
+            ? _svc.ReorderTasksAsync(sec.Id, Tasks.Select(t => t.Id).ToList())
+            : Task.CompletedTask;
 
+    /// <summary>1 件の変更を一覧へ反映する。ビュー/絞り込み中は所属が変わりうるため全体を再読込する。</summary>
     private async Task RefreshTaskAsync(Guid taskId, bool reloadDetail = true)
     {
-        if (HideDone) { await ReloadTasksAsync(); return; }
+        if (HideDone || SelectedView != null || HasFilter)
+        {
+            await ReloadTasksAsync();
+            if (reloadDetail && SelectedTask?.Id == taskId) await LoadDetailAsync(taskId);
+            return;
+        }
         var fresh = await _svc.GetTaskAsync(taskId);
-        var vm = Tasks.FirstOrDefault(t => t.Id == taskId);
-        if (fresh != null) vm?.Update(fresh);
+        if (fresh != null)
+        {
+            // GetTaskAsync は所属グループ名を含まないが、TaskVM.Update は取得できない場合に既存の Location を維持する
+            Tasks.FirstOrDefault(t => t.Id == taskId)?.Update(fresh);
+        }
         if (reloadDetail && SelectedTask?.Id == taskId) await LoadDetailAsync(taskId);
+        await RefreshCountsAsync();
     }
 
     // ───────── サブタスク ─────────

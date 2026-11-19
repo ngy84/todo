@@ -57,7 +57,15 @@ public class TaskItem
     public DateTime UpdatedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
 
+    /// <summary>フラグ(重要マーク)。</summary>
+    public bool Flag { get; set; }
+
+    /// <summary>期限。カレンダー上の日時として扱いローカル時刻で保持する(D-015)。時刻なしの場合は日付部分のみ有効。</summary>
+    public DateTime? DueDate { get; set; }
+    public bool DueHasTime { get; set; }
+
     public List<Subtask> Subtasks { get; set; } = new();
+    public List<Tag> Tags { get; set; } = new();
 }
 
 /// <summary>サブタスク。タイトル・完了状態・メモのみ(D-003)。</summary>
@@ -70,4 +78,14 @@ public class Subtask
     public bool IsDone { get; set; }
     public string Note { get; set; } = "";
     public int SortOrder { get; set; }
+}
+
+/// <summary>タグ。アプリ全体で共通(グループ横断)。名前は大文字小文字を区別せず一意。</summary>
+public class Tag
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public string Color { get; set; } = "#808080";
+
+    public List<TaskItem> Tasks { get; set; } = new();
 }

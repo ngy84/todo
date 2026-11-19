@@ -12,6 +12,7 @@ public class TodoDbContext : DbContext
     public DbSet<Status> Statuses => Set<Status>();
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
     public DbSet<Subtask> Subtasks => Set<Subtask>();
+    public DbSet<Tag> Tags => Set<Tag>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -41,9 +42,17 @@ public class TodoDbContext : DbContext
             e.Property(x => x.Title).IsRequired();
             e.HasIndex(x => new { x.SectionId, x.SortOrder });
             e.HasIndex(x => x.StatusId);
+            e.HasIndex(x => x.DueDate);
+            e.HasMany(x => x.Tags).WithMany(x => x.Tasks).UsingEntity("TaskTag");
             // 同一ステートメント内のカスケード削除と両立させるため NO ACTION(遅延チェック)。
             e.HasOne(x => x.Status).WithMany().HasForeignKey(x => x.StatusId).OnDelete(DeleteBehavior.NoAction);
             e.HasMany(x => x.Subtasks).WithOne(x => x.Task).HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Tag>(e =>
+        {
+            e.Property(x => x.Name).IsRequired().UseCollation("NOCASE");
+            e.HasIndex(x => x.Name).IsUnique();
         });
 
         b.Entity<Subtask>(e =>

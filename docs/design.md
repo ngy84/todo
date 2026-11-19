@@ -130,3 +130,10 @@ AppSetting(key, value)
 - ステータス/タスク等のユースケースは、Core に純粋ロジック `StatusRules`(種別制約・マッピング)、Data に `TodoService`(EF Core を使うユースケース層)として実装した。4.1 の `StatusService` は `StatusRules` + `TodoService` に分割されている。
 - 繰り返し・通知など DB に依存しない計算は引き続き Core に置く方針は変更なし。
 - App は `MainViewModel`(状態と操作)+ `MainWindow`(ダイアログ等の UI 依存処理)の構成。x:Bind の Converter は Window ルート配下の DataTemplate で使えない(WinUI 3 の制約)ため、表示用プロパティ(打ち消し線・不透明度)は ViewModel に持たせている。
+
+## 9. v0.2.0 の追加(フラグ・期限・タグ・スマートビュー・検索)
+
+- スキーマ: `Task` に `Flag`、`DueDate`(ローカル時刻、D-015)、`DueHasTime` を追加。`Tag(Id, Name UNIQUE NOCASE, Color)` と多対多の結合テーブル `TaskTag(TagsId, TasksId)` を追加(マイグレーション `AddFlagDueTags`)。
+- Core: `TaskFilter`(ビュー/セクション/タグ/キーワード/完了非表示)、`SmartView`、`TagMatchMode`、`DueRules`(期限切れ・今日の純粋ロジック)。
+- Data: `TodoService.QueryTasksAsync(TaskFilter)` が全ビューの一覧取得を担う(セクション指定時は手動順、それ以外は期限順 → グループ → セクション → 手動順)。`CountAsync(SmartView)` で件数。キーワードは `LIKE ... ESCAPE`(`%` `_` はリテラル扱い)。タグ名は NOCASE 照合順序で大文字小文字を区別しない。
+- App: 左ペインにスマートビュー/タグ絞り込み(複数選択、「すべて一致」)/ツリー。ツリーとスマートビューは排他選択。検索は 300ms のデバウンス。一覧の再読込は世代番号で古い結果を破棄する。

@@ -15,6 +15,8 @@ public sealed partial class MainWindow : Window
 
     private bool _loadingDetail;
     private bool _syncingTree;
+    private bool _syncingViews;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _searchTimer;
 
     public MainWindow(MainViewModel vm)
     {
@@ -84,7 +86,15 @@ public sealed partial class MainWindow : Window
         {
             case nameof(MainViewModel.SelectedNode):
                 SyncTreeSelection();
-                UpdateSectionHeader();
+                break;
+            case nameof(MainViewModel.SelectedView):
+                // ツリーとスマートビューは排他。VM 側の選択解除をリストへ反映する
+                if (!ReferenceEquals(SmartViewList.SelectedItem, VM.SelectedView))
+                {
+                    _syncingViews = true;
+                    try { SmartViewList.SelectedItem = VM.SelectedView; }
+                    finally { _syncingViews = false; }
+                }
                 break;
             case nameof(MainViewModel.CurrentTask):
                 FillDetail();
@@ -107,19 +117,6 @@ public sealed partial class MainWindow : Window
         finally { _syncingTree = false; }
     }
 
-    private void UpdateSectionHeader()
-    {
-        var n = VM.SelectedNode;
-        if (n == null) SectionTitle.Text = "セクションを選択してください";
-        else if (n.IsGroup) SectionTitle.Text = n.Name + "(セクションを選択してください)";
-        else
-        {
-            var g = VM.Nodes.FirstOrDefault(x => x.Id == n.GroupId);
-            SectionTitle.Text = g == null ? n.Name : $"{g.Name} / {n.Name}";
-        }
-        QuickAddBox.IsEnabled = n is { IsGroup: false };
-    }
-
     private void FillDetail()
     {
         var t = VM.CurrentTask;
@@ -131,6 +128,22 @@ public sealed partial class MainWindow : Window
             TitleBox.Text = t.Title;
             DescBox.Text = t.Description;
             StatusCombo.SelectedItem = VM.GroupStatuses.FirstOrDefault(s => s.Id == t.StatusId);
+            FlagToggle.IsChecked = t.Flag;
+
+            if (t.DueDate is { } due)
+            {
+                DuePicker.Date = new DateTimeOffset(due.Date, TimeZoneInfo.Local.GetUtcOffset(due.Date));
+                DueTimeCheck.IsChecked = t.DueHasTime;
+                DueTimePicker.Time = t.DueHasTime ? due.TimeOfDay : new TimeSpan(9, 0, 0);
+            }
+            else
+            {
+                DuePicker.Date = null;
+                DueTimeCheck.IsChecked = false;
+                DueTimePicker.Time = new TimeSpan(9, 0, 0);
+            }
+            DueTimeCheck.IsEnabled = DuePicker.Date != null;
+            DueTimePicker.Visibility = DueTimeCheck.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         }
         finally { _loadingDetail = false; }
     }
@@ -161,7 +174,6 @@ public sealed partial class MainWindow : Window
         if (NodeOf(sender) is not { } n) return;
         var name = await PromptAsync("名前を変更", n.Name);
         if (name != null) await Safe(() => VM.RenameAsync(n, name));
-        UpdateSectionHeader();
     }
 
     private async void DeleteNode_Click(object sender, RoutedEventArgs e)
@@ -206,8 +218,55 @@ public sealed partial class MainWindow : Window
         if (e.AddedItems.Count > 0 && e.AddedItems[0] is TaskVM t) VM.SelectedTask = t;
     }
 
-    private async void TaskList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args) =>
+    private async void TaskList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        // 絞り込み・完了非表示・ビュー表示中は手動順を保存できない。見た目を元に戻す
+        if (!VM.CanReorder) { await Safe(() => VM.ReloadTasksAsync()); return; }
         await Safe(() => VM.SaveTaskOrderAsync());
+    }
+
+    private async void TaskFlag_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: TaskVM t }) await Safe(() => VM.ToggleFlagAsync(t));
+    }
+
+    // ───────── スマートビュー・タグ絞り込み・検索 ─────────
+
+    private void SmartViewList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingViews || e.AddedItems.Count == 0) return;
+        if (e.AddedItems[0] is SmartViewItem item) VM.SelectedView = item;
+    }
+
+    private async void TagFilterList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        await ApplyTagFilter();
+
+    private async void TagMatchAllCheck_Click(object sender, RoutedEventArgs e) => await ApplyTagFilter();
+
+    private async Task ApplyTagFilter()
+    {
+        var ids = TagFilterList.SelectedItems.OfType<Tag>().Select(t => t.Id).ToList();
+        var all = TagMatchAllCheck.IsChecked == true;
+        await Safe(() => VM.SetTagFilterAsync(ids, all));
+    }
+
+    /// <summary>入力のたびに検索せず、入力が止まってから(300ms)実行する。</summary>
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        _searchTimer ??= DispatcherQueue.CreateTimer();
+        _searchTimer.Stop();
+        _searchTimer.Interval = TimeSpan.FromMilliseconds(300);
+        _searchTimer.IsRepeating = false;
+        _searchTimer.Tick -= SearchTimer_Tick;
+        _searchTimer.Tick += SearchTimer_Tick;
+        _searchTimer.Start();
+    }
+
+    private async void SearchTimer_Tick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        sender.Stop();
+        await Safe(() => VM.SetKeywordAsync(SearchBox.Text));
+    }
 
     private async void TaskCheck_Click(object sender, RoutedEventArgs e)
     {
@@ -292,4 +351,66 @@ public sealed partial class MainWindow : Window
 
     private async void SubtaskList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args) =>
         await Safe(() => VM.SaveSubtaskOrderAsync());
+
+    // ───────── 詳細: フラグ・期限・タグ ─────────
+
+    private async void FlagToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (VM.SelectedTask is { } t) await Safe(() => VM.ToggleFlagAsync(t));
+    }
+
+    /// <summary>期限ピッカーの現在値を反映する(日付が未設定なら解除)。時刻は「時刻を指定」時のみ。</summary>
+    private async Task ApplyDueAsync()
+    {
+        if (_loadingDetail || VM.CurrentTask == null) return;
+        DateTime? date = DuePicker.Date is { } d ? d.Date : null;
+        TimeSpan? time = DueTimeCheck.IsChecked == true && date != null ? DueTimePicker.Time : null;
+        await Safe(() => VM.SetDueAsync(date, time));
+    }
+
+    private async void DuePicker_DateChanged(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
+    {
+        if (_loadingDetail) return;
+        DueTimeCheck.IsEnabled = args.NewDate != null;
+        await ApplyDueAsync();
+    }
+
+    private async void DueTimeCheck_Click(object sender, RoutedEventArgs e)
+    {
+        DueTimePicker.Visibility = DueTimeCheck.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        await ApplyDueAsync();
+    }
+
+    private async void DueTimePicker_TimeChanged(object sender, TimePickerValueChangedEventArgs e) =>
+        await ApplyDueAsync();
+
+    private async void DueClear_Click(object sender, RoutedEventArgs e)
+    {
+        if (VM.CurrentTask == null) return;
+        await Safe(() => VM.SetDueAsync(null, null));
+    }
+
+    private void TagBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
+        var text = sender.Text.Trim();
+        sender.ItemsSource = text.Length == 0
+            ? null
+            : VM.Tags.Where(t => t.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase))
+                .Where(t => VM.TaskTags.All(x => x.Id != t.Id))
+                .Select(t => t.Name).ToList();
+    }
+
+    private async void TagBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        var name = (args.ChosenSuggestion as string ?? args.QueryText ?? "").Trim();
+        if (name.Length == 0) return;
+        sender.Text = "";
+        await Safe(() => VM.AddTagAsync(name));
+    }
+
+    private async void TagRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: Tag tag }) await Safe(() => VM.RemoveTagAsync(tag));
+    }
 }

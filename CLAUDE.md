@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Windows ネイティブのタスク管理アプリ(WinUI 3 / C# / .NET 8 / SQLite)。現在は v0.7.13(M0〜M9 完了。画面操作テスト F1〜F8・A〜E・G1 は実施済み)。
+Windows ネイティブのタスク管理アプリ(WinUI 3 / C# / .NET 8 / SQLite)。現在は v0.8.0(M0〜M9・M15 完了。M15 の画面操作テストは実施待ち)。
 
 ## ドキュメント(正とする情報源)
 
@@ -9,7 +9,7 @@ Windows ネイティブのタスク管理アプリ(WinUI 3 / C# / .NET 8 / SQLit
 | `docs/spec.md` | 機能仕様 |
 | `docs/design.md` | 設計(構成、DB スキーマ、各機能の実装方針) |
 | `docs/decisions.md` | 設計判断記録(D-xxx)と未決事項 |
-| `docs/tasks.md` | 進行中のタスク(現在は M10〜M15 の計画。実装は未着手) |
+| `docs/tasks.md` | 進行中のタスク(M15 の R1・R2 は v0.8.0 で実装済み。M10〜M14 は計画のみ) |
 | `docs/verification.md` | 未了・一部の検証項目(V-xxx)と検証状況 |
 | `docs/packaging.md` | MSIX 配布の手順(配布作業のときだけ) |
 | `docs/archive/` | **アーカイブ。通常は読まない**(下記) |

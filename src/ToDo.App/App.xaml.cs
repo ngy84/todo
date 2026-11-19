@@ -254,7 +254,7 @@ public partial class App : Application
         }
 
         var svc = Services.GetRequiredService<TodoService>();
-        if ((svc.GetGroupsAsync().GetAwaiter().GetResult()).Count == 0)
+        if (!svc.GetGroupsAsync().GetAwaiter().GetResult().Any(g => !g.IsSystem))
             svc.CreateGroupAsync("マイタスク").GetAwaiter().GetResult();
 
         // 起動時に、DB に登録されていない添付ファイル(削除の取りこぼしなど)を整理する

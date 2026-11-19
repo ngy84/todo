@@ -168,6 +168,7 @@ public sealed partial class MainWindow : Window
             DescBox.Text = t.Description;
             StatusCombo.SelectedItem = VM.GroupStatuses.FirstOrDefault(s => s.Id == t.StatusId);
             FlagToggle.IsChecked = t.Flag;
+            TodayToggle.IsChecked = t.TodayOn != null;
             if (t.NotifyAt is { } notifyUtc)
             {
                 var nl = NotifyRules.ToLocal(notifyUtc);
@@ -456,6 +457,7 @@ public sealed partial class MainWindow : Window
         Board.CardMoved += async (taskId, statusId, before) =>
             await Safe(() => VM.MoveKanbanAsync(taskId, statusId, before));
         Board.CardFlagClicked += async t => await Safe(() => VM.ToggleFlagAsync(t));
+        Board.CardTodayRequested += async t => await Safe(() => VM.ToggleTodayAsync(t));
         Board.CardMoveSectionRequested += async t => await MoveTaskDialogAsync(t);
         Board.CardDeleteRequested += async t => await DeleteTaskWithConfirmAsync(t);
         Board.ManageStatusesRequested += async () => await StatusEditor.ShowAsync(VM, Root.XamlRoot);
@@ -469,7 +471,7 @@ public sealed partial class MainWindow : Window
     private void RebuildBoard()
     {
         if (!VM.ShowKanban) return;
-        Board.Rebuild(VM.KanbanStatuses.ToList(), VM.Tasks.ToList(), VM.GroupBySection, VM.KanbanSections, VM.SelectedTask?.Id);
+        Board.Rebuild(VM.KanbanStatuses.ToList(), VM.Tasks.ToList(), VM.EffectiveGroupBySection, VM.KanbanSections, VM.SelectedTask?.Id);
     }
 
     private void KanbanToggle_Click(object sender, RoutedEventArgs e) => VM.IsKanban = KanbanToggle.IsChecked == true;
@@ -537,6 +539,11 @@ public sealed partial class MainWindow : Window
     private async void FlagToggle_Click(object sender, RoutedEventArgs e)
     {
         if (VM.SelectedTask is { } t) await Safe(() => VM.ToggleFlagAsync(t));
+    }
+
+    private async void TodayToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (VM.SelectedTask is { } t) await Safe(() => VM.ToggleTodayAsync(t));
     }
 
     /// <summary>期限ピッカーの現在値を反映する(日付が未設定なら解除)。時刻は「時刻を指定」時のみ。</summary>

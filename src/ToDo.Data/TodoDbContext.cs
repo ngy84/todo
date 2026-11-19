@@ -21,6 +21,7 @@ public class TodoDbContext : DbContext
     {
         b.Entity<Group>(e =>
         {
+            e.Property(x => x.IsSystem).HasDefaultValue(false);
             e.Property(x => x.Name).IsRequired();
             e.HasMany(x => x.Sections).WithOne(x => x.Group).HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Statuses).WithOne(x => x.Group).HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
@@ -48,6 +49,7 @@ public class TodoDbContext : DbContext
             e.HasIndex(x => x.DueDate);
             e.HasIndex(x => x.SeriesId);
             e.HasIndex(x => x.NotifyAt);
+            e.HasIndex(x => x.TodayOn);
             e.HasOne(x => x.Recurrence).WithOne(x => x.Task).HasForeignKey<Recurrence>(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Tags).WithMany(x => x.Tasks).UsingEntity("TaskTag");
             // 同一ステートメント内のカスケード削除と両立させるため NO ACTION(遅延チェック)。

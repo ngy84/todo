@@ -37,6 +37,7 @@ public sealed class KanbanBoard : UserControl
     public event Action<Guid, Guid, Guid?>? CardMoved;
     public event Action<TaskVM>? CardSelected;
     public event Action<TaskVM>? CardFlagClicked;
+    public event Action<TaskVM>? CardTodayRequested;
     public event Action<TaskVM>? CardMoveSectionRequested;
     public event Action<TaskVM>? CardDeleteRequested;
     public event Action? ManageStatusesRequested;
@@ -235,6 +236,8 @@ public sealed class KanbanBoard : UserControl
         card.Tapped += (_, _) => CardSelected?.Invoke(task);
 
         var menu = new MenuFlyout();
+        var today = new MenuFlyoutItem { Text = task.IsToday ? "今日のタスクから外す" : "今日のタスクにする" };
+        today.Click += (_, _) => CardTodayRequested?.Invoke(task);
         var move = new MenuFlyoutItem { Text = "別のセクションへ移動…" };
         move.Click += (_, _) => CardMoveSectionRequested?.Invoke(task);
         var delete = new MenuFlyoutItem { Text = "削除" };
@@ -249,6 +252,7 @@ public sealed class KanbanBoard : UserControl
             statusMenu.Items.Add(item);
         }
         if (statusMenu.Items.Count > 0) menu.Items.Add(statusMenu);
+        menu.Items.Add(today);
         menu.Items.Add(move);
         menu.Items.Add(delete);
         card.ContextFlyout = menu;

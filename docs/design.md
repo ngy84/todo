@@ -140,3 +140,8 @@ v0.7.5〜v0.7.11 の追加メモは docs/archive/design-history.md(通常は読�
 - 行の「…」: List_PointerExited で CursorPosition(Native。GetCursorPos + ScreenToClient)を使い、窓外へ出たかを確認。
 - 添付のドロップ: AddFromDataPackageAsync は FileDrop(TryReadFileDropPathsAsync)を先に読む。Safe() は COM・IO・権限の例外も捕捉する。
 - 画面操作テスト(tests/ui): B0(B 用データ)・G1(バックアップ/復元)を追加。ホバーは Move-Mouse(mouse_event の絶対移動)。
+
+## v0.8.0 の追加(M15 突発タスク。D-025)
+- Core: `TodayRules`(今日ビューの対象・持ち越し)。`TaskSubLineRules.Compose` に `today` 引数(行の 2 行目の ☀ の印)。
+- Data: `Group.IsSystem`・`TaskItem.TodayOn`(マイグレーション `InboxAndTodayTask`)。`TodoService.Inbox.cs`: `GetOrCreateInboxAsync` / `GetInboxSectionAsync` / `CreateInboxTaskAsync` / `SetTaskTodayAsync`。システムグループは改名・削除・セクションの変更・並べ替えを拒否。`ApplyFilter` の「今日」は期限が今日 ∪ 今日のタスク。
+- App: `NavNode.IsInbox` / `InboxSectionId` / `Display`、`MainViewModel.IsInboxContext` / `EffectiveGroupBySection` / `ToggleTodayAsync`、「今日」「すべて」の追加(`AddTaskAsync`)、詳細ペインの `TodayToggle`、行・カードのメニュー。

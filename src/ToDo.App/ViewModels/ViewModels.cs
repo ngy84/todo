@@ -13,8 +13,22 @@ public partial class NavNode : ObservableObject
     public Guid GroupId { get; init; }
     public bool IsGroup { get; init; }
 
+    /// <summary>システムグループ「未分類」(D-025)。子(セクション)は左ペインに出さない。名前の変更・削除・並べ替えはできない。</summary>
+    public bool IsInbox { get; init; }
+
+    /// <summary>未分類グループの唯一のセクション(移動先・追加先に使う)。未分類以外は Guid.Empty。</summary>
+    public Guid InboxSectionId { get; init; }
+
+    /// <summary>左ペインの表示名。未分類は受信箱のアイコンを付けて、各グループ内の「未分類」セクションと見分ける。</summary>
+    public string Display => IsInbox ? "📥 " + Name : Name;
+
+    /// <summary>ツールチップ(未分類は説明を付ける)。</summary>
+    public string Tip => IsInbox ? Name + "(どのグループにも属さないタスク)" : Name;
+
     [ObservableProperty] private string _name = "";
     [ObservableProperty] private bool _isExpanded = true;
+
+    partial void OnNameChanged(string value) { OnPropertyChanged(nameof(Display)); OnPropertyChanged(nameof(Tip)); }
 
     public ObservableCollection<NavNode> Children { get; } = new();
 }
@@ -82,6 +96,12 @@ public partial class TaskVM : ObservableObject
     /// <summary>フラグが付いているか(メニューの「フラグを付ける / 外す」の表示用)。</summary>
     public bool IsFlagged { get; private set; }
 
+    /// <summary>「今日のタスク」に設定しているか(メニューの「今日のタスクにする / 外す」の表示用)。</summary>
+    public bool IsToday { get; private set; }
+
+    /// <summary>設定した日が過去で、期限が今日ではない未完了(「持ち越し」の印を付ける)。</summary>
+    public bool IsCarriedOver { get; private set; }
+
     /// <summary>かんばんの列・レーン判定用。</summary>
     public Guid StatusId { get; private set; }
     public Guid SectionId { get; private set; }
@@ -130,6 +150,7 @@ public partial class TaskVM : ObservableObject
 
     // 一覧の行の 2 行目(セクション → 期限 → ステータス → タグ・通知・添付。TaskSubLineRules)。各要素に区切りを含む
     [ObservableProperty] private string _lineLocation = "";
+    [ObservableProperty] private string _lineToday = "";
     [ObservableProperty] private string _lineDue = "";
     [ObservableProperty] private string _lineOverdue = "";
     [ObservableProperty] private string _lineStatusLead = "";
@@ -159,6 +180,11 @@ public partial class TaskVM : ObservableObject
         Flag = t.Flag;
         FlagGlyph = t.Flag ? "⚑" : "⚐";
         IsFlagged = t.Flag;
+
+        var localNow = DateTime.Now;
+        IsToday = TodayRules.IsMarked(t.TodayOn);
+        IsCarriedOver = TodayRules.IsCarriedOver(t.DueDate, t.TodayOn, IsDone, localNow);
+        var todayMark = !IsToday || IsDone ? "" : IsCarriedOver ? "☀ 持ち越し" : "☀ 今日";
         FlagOpacity = t.Flag ? 1.0 : 0.35;
 
         // 繰り返しタスクは期限の前に「↻」を付ける(詳細は詳細ペインに表示)
@@ -174,7 +200,7 @@ public partial class TaskVM : ObservableObject
         TagsText = string.Join(" ", tags);
         HasTags = tags.Count > 0;
 
-        Location = t.Section?.Group is { } g2 ? $"{g2.Name} / {t.Section.Name}" : Location;
+        Location = t.Section?.Group is { } g2 ? (g2.IsSystem ? g2.Name : $"{g2.Name} / {t.Section.Name}") : Location;   // 未分類は「未分類 / 未分類」としない
         NotifyText = t.NotifyAt is { } notifyUtc ? "🔔 " + FormatDue(NotifyRules.ToLocal(notifyUtc), true) : "";
         AttachText = t.Attachments.Count > 0 ? $"📎 {t.Attachments.Count}" : "";
         UpdateCardThumbnail(t);
@@ -185,8 +211,9 @@ public partial class TaskVM : ObservableObject
         var line = TaskSubLineRules.Compose(
             _showLocation ? (_sectionOnly ? SectionName : Location) : "",
             ShowDue || ShowOverdue ? "📅 " + DueText : "", ShowOverdue,   // 期限にはカレンダーのアイコン(通知の 🔔 と同じ要領)
-            StatusName, Progress, TagsText, NotifyText, AttachText);
+            StatusName, Progress, TagsText, NotifyText, AttachText, todayMark);
         LineLocation = line.Location;
+        LineToday = line.Today;
         LineDue = line.Due;
         LineOverdue = line.Overdue;
         LineStatusLead = line.StatusLead;

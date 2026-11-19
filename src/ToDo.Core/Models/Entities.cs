@@ -17,6 +17,9 @@ public class Group
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    /// <summary>システムグループ(「未分類」)。削除・改名・並べ替えできず、左ペインの先頭に固定する(D-025)。</summary>
+    public bool IsSystem { get; set; }
+
     public List<Section> Sections { get; set; } = new();
     public List<Status> Statuses { get; set; } = new();
 }
@@ -72,6 +75,9 @@ public class TaskItem
 
     /// <summary>通知済みの時刻(UTC)。通知日時の変更・スヌーズで null に戻る。二重通知と見逃し判定に使う。</summary>
     public DateTime? NotifiedAt { get; set; }
+
+    /// <summary>「今日のタスク」に設定した日(ローカルの日付)。null = 未設定。完了するか外すまで「今日」に残る(持ち越し。D-025)。</summary>
+    public DateTime? TodayOn { get; set; }
 
     public List<Subtask> Subtasks { get; set; } = new();
     public List<Tag> Tags { get; set; } = new();

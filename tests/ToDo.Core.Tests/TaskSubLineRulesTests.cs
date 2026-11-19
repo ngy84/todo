@@ -6,7 +6,7 @@ public class TaskSubLineRulesTests
 {
     private const string S = TaskSubLineRules.Separator;
 
-    private static string Joined(TaskSubLine l) => l.Location + l.Due + l.Overdue + l.StatusLead + l.Status + l.Rest;
+    private static string Joined(TaskSubLine l) => l.Location + l.Today + l.Due + l.Overdue + l.StatusLead + l.Status + l.Rest;
 
     [Fact]
     public void Order_IsLocation_Due_Status_ThenTags()
@@ -87,6 +87,31 @@ public class TaskSubLineRulesTests
     {
         var l = TaskSubLineRules.Compose(null!, null!, false, "完了", "", "", "", "");
         Assert.Equal("完了", l.Full);
+    }
+
+    [Fact]
+    public void TodayMark_SitsBetweenLocation_AndDue()
+    {
+        var l = TaskSubLineRules.Compose("G / S", "11/20", false, "進行中", "", "#a", "", "", today: "☀ 今日");
+        Assert.Equal($"G / S{S}☀ 今日{S}11/20{S}進行中{S}#a", l.Full);
+        Assert.Equal("☀ 今日", l.Today.Trim());
+        Assert.Equal(l.Full, Joined(l));
+    }
+
+    [Fact]
+    public void TodayMark_Alone_HasNoLeadingSeparator()
+    {
+        var l = TaskSubLineRules.Compose("", "", false, "", "", "", "", "", today: "☀ 持ち越し");
+        Assert.Equal("☀ 持ち越し", l.Today);
+        Assert.Equal("☀ 持ち越し", l.Full);
+    }
+
+    [Fact]
+    public void NoTodayMark_LeavesOtherElementsUnchanged()
+    {
+        var l = TaskSubLineRules.Compose("", "11/20", false, "未着手", "", "", "", "");
+        Assert.Equal("", l.Today);
+        Assert.Equal($"11/20{S}未着手", l.Full);
     }
 
     [Theory]

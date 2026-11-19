@@ -96,6 +96,11 @@ namespace ToDo.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsSystem")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -320,6 +325,9 @@ namespace ToDo.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("TodayOn")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT");
 
@@ -332,6 +340,8 @@ namespace ToDo.Data.Migrations
                     b.HasIndex("SeriesId");
 
                     b.HasIndex("StatusId");
+
+                    b.HasIndex("TodayOn");
 
                     b.HasIndex("SectionId", "SortOrder");
 

@@ -40,7 +40,8 @@ public partial class TodoService
         await using var db = await _factory.CreateDbContextAsync();
         var groups = await db.Groups.AsNoTracking().Include(g => g.Sections).ToListAsync();
         foreach (var g in groups) g.Sections = g.Sections.OrderBy(s => s.SortOrder).ToList();
-        return groups.OrderBy(g => g.SortOrder).ToList();
+        // システムグループ(未分類)は常に先頭
+        return groups.OrderByDescending(g => g.IsSystem).ThenBy(g => g.SortOrder).ToList();
     }
 
     public async Task<Group> CreateGroupAsync(string name, string? color = null)
@@ -84,6 +85,7 @@ public partial class TodoService
         name = RequireName(name);
         await using var db = await _factory.CreateDbContextAsync();
         var g = await db.Groups.FindAsync(id) ?? throw NotFound("グループ");
+        if (g.IsSystem) throw new TodoRuleException(SystemGroupMessage);
         g.Name = name;
         g.UpdatedAt = _now();
         await db.SaveChangesAsync();
@@ -92,6 +94,7 @@ public partial class TodoService
     public async Task DeleteGroupAsync(Guid id)
     {
         await using var db = await _factory.CreateDbContextAsync();
+        if (await db.Groups.AnyAsync(g => g.Id == id && g.IsSystem)) throw new TodoRuleException(SystemGroupMessage);
         var deleted = await db.Groups.Where(g => g.Id == id).ExecuteDeleteAsync();
         if (deleted == 0) throw NotFound("グループ");
         await PurgeOrphanAttachmentsAsync();
@@ -100,7 +103,8 @@ public partial class TodoService
     public async Task ReorderGroupsAsync(IReadOnlyList<Guid> orderedIds)
     {
         await using var db = await _factory.CreateDbContextAsync();
-        var items = await db.Groups.ToListAsync();
+        // システムグループは先頭に固定(並べ替えの対象にしない)
+        var items = await db.Groups.Where(g => !g.IsSystem).ToListAsync();
         ApplyOrder(items, orderedIds, x => x.Id, (x, o) => x.SortOrder = o);
         await db.SaveChangesAsync();
     }
@@ -112,6 +116,7 @@ public partial class TodoService
         name = RequireName(name);
         await using var db = await _factory.CreateDbContextAsync();
         if (!await db.Groups.AnyAsync(g => g.Id == groupId)) throw NotFound("グループ");
+        if (await db.Groups.AnyAsync(g => g.Id == groupId && g.IsSystem)) throw new TodoRuleException(SystemGroupMessage);
         var order = await NextOrder(db.Sections.Where(s => s.GroupId == groupId).Select(s => (int?)s.SortOrder));
         var section = new Section { GroupId = groupId, Name = name, SortOrder = order };
         db.Sections.Add(section);
@@ -124,6 +129,7 @@ public partial class TodoService
         name = RequireName(name);
         await using var db = await _factory.CreateDbContextAsync();
         var s = await db.Sections.FindAsync(id) ?? throw NotFound("セクション");
+        if (await db.Groups.AnyAsync(g => g.Id == s.GroupId && g.IsSystem)) throw new TodoRuleException(SystemGroupMessage);
         s.Name = name;
         await db.SaveChangesAsync();
     }
@@ -133,6 +139,7 @@ public partial class TodoService
     {
         await using var db = await _factory.CreateDbContextAsync();
         var s = await db.Sections.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id) ?? throw NotFound("セクション");
+        if (await db.Groups.AnyAsync(g => g.Id == s.GroupId && g.IsSystem)) throw new TodoRuleException(SystemGroupMessage);
         var count = await db.Sections.CountAsync(x => x.GroupId == s.GroupId);
         if (count <= 1) throw new TodoRuleException("グループには少なくとも 1 つのセクションが必要です。");
         await db.Sections.Where(x => x.Id == id).ExecuteDeleteAsync();

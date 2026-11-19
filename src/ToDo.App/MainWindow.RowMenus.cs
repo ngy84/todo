@@ -36,6 +36,7 @@ public sealed partial class MainWindow
     {
         var menu = new MenuFlyout();
         menu.Items.Add(MenuItem(t.IsFlagged ? "フラグを外す" : "フラグを付ける", t, TaskFlagMenu_Click));
+        menu.Items.Add(MenuItem(t.IsToday ? "今日のタスクから外す" : "今日のタスクにする", t, TaskTodayMenu_Click));
         menu.Items.Add(MenuItem("別のセクションへ移動…", t, MoveTask_Click));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem("削除", t, DeleteTask_Click));
@@ -45,6 +46,12 @@ public sealed partial class MainWindow
     private MenuFlyout BuildNodeMenu(NavNode n)
     {
         var menu = new MenuFlyout();
+        if (n.IsInbox)
+        {
+            // 未分類は削除・名前の変更・並べ替え・セクションの追加ができない(D-025)
+            menu.Items.Add(new MenuFlyoutItem { Text = "未分類(システムのグループ。削除・名前の変更はできません)", IsEnabled = false });
+            return menu;
+        }
         if (n.IsGroup) menu.Items.Add(MenuItem("セクションを追加", n, AddSection_Click));
         menu.Items.Add(MenuItem("名前を変更", n, RenameNode_Click));
         menu.Items.Add(MenuItem("上へ", n, MoveNodeUp_Click));
@@ -65,6 +72,11 @@ public sealed partial class MainWindow
     private async void TaskFlagMenu_Click(object sender, RoutedEventArgs e)
     {
         if (sender is MenuFlyoutItem { Tag: TaskVM t }) await Safe(() => VM.ToggleFlagAsync(t));
+    }
+
+    private async void TaskTodayMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuFlyoutItem { Tag: TaskVM t }) await Safe(() => VM.ToggleTodayAsync(t));
     }
 
     // ───────── 開く(右クリック / Shift+F10 / 「…」) ─────────

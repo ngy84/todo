@@ -71,12 +71,23 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>グループ選択中の(かんばんでない)一覧か。</summary>
     public bool IsGroupList => CurrentGroupNode != null && !ShowKanban;
-    public bool ShowGroupedList => IsGroupList && GroupBySection;
 
-    /// <summary>「セクション別」トグルを出すか(グループ選択中の一覧、またはかんばん)。</summary>
-    public bool ShowSectionToggle => ShowKanban || IsGroupList;
-    public string QuickAddPlaceholder => CurrentGroupNode != null
-        ? $"「{StatusRules.DefaultSectionName}」セクションに追加して Enter" : "タスクを追加して Enter";
+    /// <summary>未分類(システムグループ)の文脈か(一覧・かんばん)。セクションの見出し・レーン・所属表示は出さない(D-025)。</summary>
+    public bool IsInboxContext => CurrentGroupId is { } gid && Nodes.FirstOrDefault(n => n.Id == gid)?.IsInbox == true;
+
+    /// <summary>「セクション別」を実際に適用するか。未分類は内部セクションが 1 つなので、常に適用しない。</summary>
+    public bool EffectiveGroupBySection => GroupBySection && !IsInboxContext;
+
+    public bool ShowGroupedList => IsGroupList && EffectiveGroupBySection;
+
+    /// <summary>「セクション別」トグルを出すか(グループ選択中の一覧、またはかんばん。未分類では出さない)。</summary>
+    public bool ShowSectionToggle => (ShowKanban || IsGroupList) && !IsInboxContext;
+    public string QuickAddPlaceholder =>
+        SelectedView?.View == SmartView.Today ? "未分類に追加して Enter(今日のタスクになります)"
+        : SelectedView?.View == SmartView.All ? "未分類に追加して Enter"
+        : IsInboxContext ? "未分類に追加して Enter"
+        : CurrentGroupNode != null ? $"「{StatusRules.DefaultSectionName}」セクションに追加して Enter"
+        : "タスクを追加して Enter";
     public bool ShowKanban => IsKanban && CanKanban;
     public bool ShowList => !ShowKanban;
 
@@ -118,20 +129,31 @@ public partial class MainViewModel : ObservableObject
 
     public async Task LoadAsync(Guid? selectSectionId = null)
     {
+        await _svc.GetOrCreateInboxAsync();   // 未分類(システムグループ)は常に存在させる(D-025)
         var groups = await _svc.GetGroupsAsync();
 
         // TreeView はコレクションを作り直すと展開状態を失うため、既存ノードを再利用してその場で同期する
         SyncNodes(Nodes, groups.Select(g => (g.Id, g.Name)).ToList(),
-            (id, name) => new NavNode { Id = id, GroupId = id, IsGroup = true, Name = name });
+            (id, name) =>
+            {
+                var grp = groups.First(x => x.Id == id);
+                return new NavNode
+                {
+                    Id = id, GroupId = id, IsGroup = true, Name = name, IsInbox = grp.IsSystem,
+                    InboxSectionId = grp.IsSystem ? grp.Sections.FirstOrDefault()?.Id ?? Guid.Empty : Guid.Empty,
+                };
+            });
         foreach (var g in groups)
         {
+            // 未分類の内部セクションは左ペインに出さない(「未分類」グループと「未分類」セクションの混同を避ける)
+            if (g.IsSystem) continue;
             var gn = Nodes.First(n => n.Id == g.Id);
             SyncNodes(gn.Children, g.Sections.Select(s => (s.Id, s.Name)).ToList(),
                 (id, name) => new NavNode { Id = id, GroupId = g.Id, IsGroup = false, Name = name });
         }
 
         NavNode? toSelect = selectSectionId is { } sid
-            ? Nodes.SelectMany(g => g.Children).FirstOrDefault(s => s.Id == sid)
+            ? Nodes.FirstOrDefault(n => n.IsInbox && n.InboxSectionId == sid) ?? Nodes.SelectMany(g => g.Children).FirstOrDefault(s => s.Id == sid)
             : SelectedNode is { } cur ? FindNode(cur.Id) : null;
         if (toSelect != null) Nodes.First(g => g.Id == toSelect.GroupId).IsExpanded = true;
 
@@ -219,7 +241,8 @@ public partial class MainViewModel : ObservableObject
         // 横断ビュー(ビュー選択・検索)では各行に所属(グループ / セクション)を表示する。
         // かんばんはセクション別レーンでなければ、カードに所属セクションを表示する
         // グループの一覧はセクション名だけを表示する(見出し付きなら見出しに出るため行には出さない)
-        var showLocation = ShowKanban ? !GroupBySection
+        var showLocation = IsInboxContext ? false
+            : ShowKanban ? !GroupBySection
             : IsGroupList ? !GroupBySection
             : SelectedView != null || CurrentSection == null;
 
@@ -234,7 +257,8 @@ public partial class MainViewModel : ObservableObject
         if (statuses != null) foreach (var s in statuses) KanbanStatuses.Add(s);
         ShowLocation = showLocation;
         HeaderText = BuildHeader();
-        CanQuickAdd = CurrentSection != null || CurrentGroupNode != null;
+        // 「今日」「すべて」からも追加できる(未分類へ。D-025)。期限切れ・フラグ付きでは追加できない
+        CanQuickAdd = CurrentSection != null || CurrentGroupNode != null || SelectedView?.View is SmartView.Today or SmartView.All;
 
         SelectedTask = Tasks.FirstOrDefault(t => t.Id == keep);
         if (SelectedTask == null) await LoadDetailAsync(null);
@@ -253,11 +277,14 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsGroupList));
         OnPropertyChanged(nameof(ShowGroupedList));
         OnPropertyChanged(nameof(ShowSectionToggle));
+        OnPropertyChanged(nameof(IsInboxContext));
+        OnPropertyChanged(nameof(EffectiveGroupBySection));
         OnPropertyChanged(nameof(QuickAddPlaceholder));
     }
 
     partial void OnGroupBySectionChanged(bool value)
     {
+        OnPropertyChanged(nameof(EffectiveGroupBySection));
         OnPropertyChanged(nameof(ShowGroupedList));
         if (_startupRestored) _ = SaveGroupBySectionAsync(value);
         _ = ReloadTasksAsync();
@@ -494,6 +521,7 @@ public partial class MainViewModel : ObservableObject
         var i = siblings.FindIndex(n => n.Id == node.Id);
         var j = i + delta;
         if (i < 0 || j < 0 || j >= siblings.Count) return;
+        if (siblings[i].IsInbox || siblings[j].IsInbox) return;   // 未分類は先頭に固定
         (siblings[i], siblings[j]) = (siblings[j], siblings[i]);
         var ids = siblings.Select(n => n.Id).ToList();
         if (node.IsGroup) await _svc.ReorderGroupsAsync(ids);
@@ -503,12 +531,22 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>全セクションを「グループ / セクション」形式で列挙(移動先選択用)。</summary>
     public IEnumerable<(Guid SectionId, string Label)> AllSections() =>
-        Nodes.SelectMany(g => g.Children.Select(s => (s.Id, $"{g.Name} / {s.Name}")));
+        Nodes.Where(g => g.IsInbox && g.InboxSectionId != Guid.Empty).Select(g => (g.InboxSectionId, g.Name))   // 未分類は「未分類」だけ(「未分類 / 未分類」としない)
+            .Concat(Nodes.SelectMany(g => g.Children.Select(s => (s.Id, $"{g.Name} / {s.Name}"))));
 
     // ───────── タスク ─────────
 
     public async Task AddTaskAsync(string title)
     {
+        // 「今日」「すべて」: 未分類に追加する。「今日」で追加したものは今日のタスクにも設定する(D-025)
+        if (SelectedView is { View: SmartView.Today or SmartView.All } view)
+        {
+            var added = await _svc.CreateInboxTaskAsync(title, today: view.View == SmartView.Today);
+            await ReloadTasksAsync();
+            SelectedTask = Tasks.FirstOrDefault(x => x.Id == added.Id);
+            return;
+        }
+
         Guid sectionId;
         if (CurrentSection is { } sec) sectionId = sec.Id;
         else if (CurrentGroupNode is { } group)
@@ -548,6 +586,13 @@ public partial class MainViewModel : ObservableObject
         var id = CurrentTask.Id;
         await _svc.SetRecurrenceAsync(id, rule);
         await RefreshTaskAsync(id);
+    }
+
+    /// <summary>「今日のタスク」に設定する / 外す。</summary>
+    public async Task ToggleTodayAsync(TaskVM vm)
+    {
+        await _svc.SetTaskTodayAsync(vm.Id, !vm.IsToday);
+        await RefreshTaskAsync(vm.Id);
     }
 
     public async Task ToggleFlagAsync(TaskVM vm)

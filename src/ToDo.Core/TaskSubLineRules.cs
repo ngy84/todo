@@ -11,24 +11,24 @@ namespace ToDo.Core;
 /// <param name="Status">ステータス(サブタスクがあれば進捗を続ける)。区切りは含まない。</param>
 /// <param name="Rest">タグ・通知日時・添付。</param>
 /// <param name="Full">全文(ツールチップ用。各要素を区切りでつなげたもの)。</param>
-public sealed record TaskSubLine(string Location, string Due, string Overdue, string StatusLead, string Status, string Rest, string Full)
+public sealed record TaskSubLine(string Location, string Today, string Due, string Overdue, string StatusLead, string Status, string Rest, string Full)
 {
     public bool IsEmpty => Full.Length == 0;
 }
 
-/// <summary>タスク一覧の行の 2 行目を、「セクション → 期限 → ステータス → タグ・通知・添付」の順に組み立てる(D-023)。</summary>
+/// <summary>タスク一覧の行の 2 行目を、「セクション → 今日のタスクの印 → 期限 → ステータス → タグ・通知・添付」の順に組み立てる(D-023)。</summary>
 public static class TaskSubLineRules
 {
     public const string Separator = "   ";
 
     public static TaskSubLine Compose(string location, string due, bool overdue, string status, string progress,
-        string tags, string notify, string attach)
+        string tags, string notify, string attach, string today = "")
     {
         var statusText = string.Join(" ", new[] { status, progress }.Where(s => !string.IsNullOrEmpty(s)));
         var rest = string.Join(Separator, new[] { tags, notify, attach }.Where(s => !string.IsNullOrEmpty(s)));
 
         // 先頭の要素以外には、区切りを前置する
-        var slots = new[] { location ?? "", due ?? "", statusText, rest };
+        var slots = new[] { location ?? "", today ?? "", due ?? "", statusText, rest };
         var withSeparator = new string[slots.Length];
         var any = false;
         for (var i = 0; i < slots.Length; i++)
@@ -40,11 +40,12 @@ public static class TaskSubLineRules
         var full = string.Join(Separator, slots.Where(s => s.Length > 0));
         return new TaskSubLine(
             Location: withSeparator[0],
-            Due: overdue ? "" : withSeparator[1],
-            Overdue: overdue ? withSeparator[1] : "",
-            StatusLead: statusText.Length > 0 && withSeparator[2].Length > statusText.Length ? Separator : "",
+            Today: withSeparator[1],
+            Due: overdue ? "" : withSeparator[2],
+            Overdue: overdue ? withSeparator[2] : "",
+            StatusLead: statusText.Length > 0 && withSeparator[3].Length > statusText.Length ? Separator : "",
             Status: statusText,
-            Rest: withSeparator[3],
+            Rest: withSeparator[4],
             Full: full);
     }
 }

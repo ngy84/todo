@@ -175,6 +175,7 @@ public partial class TodoService
         var now = _localNow();
         var today = now.Date;
         var tomorrow = today.AddDays(1);
+        var todayStartUtc = _now() - (now - today);   // ローカルの今日 0 時に当たる UTC
 
         if (f.SectionId is { } sectionId) q = q.Where(t => t.SectionId == sectionId);
         if (f.GroupId is { } groupId) q = q.Where(t => t.Section!.GroupId == groupId);
@@ -182,7 +183,9 @@ public partial class TodoService
         switch (f.View)
         {
             case SmartView.Today:
-                q = q.Where(t => t.DueDate != null && t.DueDate >= today && t.DueDate < tomorrow);
+                // 期限が今日 ∪ 今日のタスク(TodayRules.IsInToday と同じ。完了済みの今日のタスクは、今日完了したものだけ)
+                q = q.Where(t => (t.DueDate != null && t.DueDate >= today && t.DueDate < tomorrow)
+                    || (t.TodayOn != null && (t.Status!.Kind != StatusKind.Done || (t.CompletedAt != null && t.CompletedAt >= todayStartUtc))));
                 break;
             case SmartView.Overdue:
                 q = q.Where(t => t.DueDate != null

@@ -37,3 +37,4 @@ try {
     Check "V-014c" ($afterRestart -eq $after) "再起動後もカードの順序が保持される: $afterRestart"
 }
 catch { Check "C4-script-error" $false $_.Exception.Message; $null = Shot "C4-error" }
+$script:Results | Set-Content (Join-Path $script:Scratch "results-C4.txt")

@@ -34,3 +34,4 @@ try {
     Check "V-013i" (((Row-Texts "K2") -join " ") -match "完了") "再起動後もステータスが保持される"
 }
 catch { Check "C3-script-error" $false $_.Exception.Message; $null = Shot "C3-error" }
+$script:Results | Set-Content (Join-Path $script:Scratch "results-C3.txt")

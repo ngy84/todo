@@ -79,6 +79,9 @@ public partial class TaskVM : ObservableObject
 
     public Guid Id { get; }
 
+    /// <summary>フラグが付いているか(メニューの「フラグを付ける / 外す」の表示用)。</summary>
+    public bool IsFlagged { get; private set; }
+
     /// <summary>かんばんの列・レーン判定用。</summary>
     public Guid StatusId { get; private set; }
     public Guid SectionId { get; private set; }
@@ -141,6 +144,7 @@ public partial class TaskVM : ObservableObject
 
         Flag = t.Flag;
         FlagGlyph = t.Flag ? "⚑" : "⚐";
+        IsFlagged = t.Flag;
         FlagOpacity = t.Flag ? 1.0 : 0.35;
 
         // 繰り返しタスクは期限の前に「↻」を付ける(詳細は詳細ペインに表示)

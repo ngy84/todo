@@ -152,3 +152,6 @@ AppSetting(key, value)
 
 ## v0.7.10 の追加(M9 9-3)
 - App: 左ペインの開閉トグルを `NavFull` / `NavRail` の先頭に、設定を最下段に配置。`SmartViewItem.Glyph`、`MainWindow.Layout.UpdateRailSelection`。Core: `PaneLayoutRules.NavRailWidth` を 56 に変更。
+
+## v0.7.11 の追加(M9 9-4)
+- App: `MainWindow.RowMenus`(行メニューの定義・右クリック/キーボード/「…」からの表示・「…」の表示制御)、行テンプレート(タスク・ツリー・タグ)に `MoreButton`(Opacity 0 → ホバー/フォーカス/選択で 1)、`TaskVM.IsFlagged`。

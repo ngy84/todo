@@ -60,18 +60,38 @@
                          Visibility="{x:Bind VM.HasManyTags, Mode=OneWay}" AutomationProperties.Name="タグを検索" />
                 <ListView x:Name="TagFilterList" ItemsSource="{x:Bind VM.TagList}"
                           SelectionMode="Multiple" MaxHeight="220" SelectionChanged="TagFilterList_SelectionChanged"
+                          ContextRequested="List_ContextRequested" PointerMoved="List_PointerMoved" PointerExited="List_PointerExited"
                           AutomationProperties.Name="タグで絞り込み">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:TagVM">
-                            <TextBlock Text="{x:Bind Display}" TextTrimming="CharacterEllipsis"
-                                       ToolTipService.ToolTip="{x:Bind Display}" AutomationProperties.Name="{x:Bind Display}">
-                                <TextBlock.ContextFlyout>
-                                    <MenuFlyout>
-                                        <MenuFlyoutItem Text="名前を変更" Tag="{x:Bind}" Click="RenameTag_Click" />
-                                        <MenuFlyoutItem Text="削除" Tag="{x:Bind}" Click="DeleteTag_Click" />
-                                    </MenuFlyout>
-                                </TextBlock.ContextFlyout>
-                            </TextBlock>
+                            <Grid ColumnSpacing="4" Background="Transparent" AutomationProperties.Name="{x:Bind Display}"
+                                  ContextRequested="Row_ContextRequested">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind Display}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                           ToolTipService.ToolTip="{x:Bind Display}" />
+                                <Button x:Name="MoreButton" Grid.Column="1" Content="…" Opacity="0" MinWidth="0" MinHeight="28" Padding="8,0"
+                                    Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+                                    Click="RowMore_Click" GotFocus="More_GotFocus" LostFocus="More_LostFocus"
+                                    AutomationProperties.Name="メニュー">
+                                    <Button.Resources>
+                                        <ResourceDictionary>
+                                            <ResourceDictionary.ThemeDictionaries>
+                                                <ResourceDictionary x:Key="Light">
+                                                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#26000000" />
+                                                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#40000000" />
+                                                </ResourceDictionary>
+                                                <ResourceDictionary x:Key="Dark">
+                                                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#33FFFFFF" />
+                                                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#4DFFFFFF" />
+                                                </ResourceDictionary>
+                                            </ResourceDictionary.ThemeDictionaries>
+                                        </ResourceDictionary>
+                                    </Button.Resources>
+                                </Button>
+                            </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
@@ -87,24 +107,42 @@
                 <Button x:Name="AddGroupButton" Content="＋ グループ" HorizontalAlignment="Right"
                         Click="AddGroupButton_Click" AutomationProperties.Name="グループを追加" />
             </Grid>
-            <TreeView x:Name="NavTree" Grid.Row="4" ItemsSource="{x:Bind VM.Nodes}"
+            <TreeView x:Name="NavTree" Grid.Row="4" ItemsSource="{x:Bind VM.Nodes}" ContextRequested="List_ContextRequested"
+                      PointerMoved="List_PointerMoved" PointerExited="List_PointerExited"
                       SelectionMode="Single" SelectionChanged="NavTree_SelectionChanged">
                 <TreeView.ItemTemplate>
                     <DataTemplate x:DataType="vm:NavNode">
                         <TreeViewItem ItemsSource="{x:Bind Children}" IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
-                                      AutomationProperties.Name="{x:Bind Name, Mode=OneWay}">
-                            <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
-                            <TreeViewItem.ContextFlyout>
-                                <MenuFlyout>
-                                    <MenuFlyoutItem Text="セクションを追加" Tag="{x:Bind}" Click="AddSection_Click"
-                                                    Visibility="{x:Bind IsGroup}" />
-                                    <MenuFlyoutItem Text="名前を変更" Tag="{x:Bind}" Click="RenameNode_Click" />
-                                    <MenuFlyoutItem Text="上へ" Tag="{x:Bind}" Click="MoveNodeUp_Click" />
-                                    <MenuFlyoutItem Text="下へ" Tag="{x:Bind}" Click="MoveNodeDown_Click" />
-                                    <MenuFlyoutSeparator />
-                                    <MenuFlyoutItem Text="削除" Tag="{x:Bind}" Click="DeleteNode_Click" />
-                                </MenuFlyout>
-                            </TreeViewItem.ContextFlyout>
+                                      HorizontalContentAlignment="Stretch" AutomationProperties.Name="{x:Bind Name, Mode=OneWay}">
+                            <!-- 「…」の表示は、子の項目を含む TreeViewItem ではなく、行の内容(この Grid)のポインターで判定する -->
+                            <Grid ColumnSpacing="4" Background="Transparent" HorizontalAlignment="Stretch"
+                                  ContextRequested="Row_ContextRequested">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}" />
+                                <Button x:Name="MoreButton" Grid.Column="1" Content="…" Opacity="0" MinWidth="0" MinHeight="28" Padding="8,0"
+                                    Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+                                    Click="RowMore_Click" GotFocus="More_GotFocus" LostFocus="More_LostFocus"
+                                    AutomationProperties.Name="メニュー">
+                                    <Button.Resources>
+                                        <ResourceDictionary>
+                                            <ResourceDictionary.ThemeDictionaries>
+                                                <ResourceDictionary x:Key="Light">
+                                                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#26000000" />
+                                                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#40000000" />
+                                                </ResourceDictionary>
+                                                <ResourceDictionary x:Key="Dark">
+                                                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#33FFFFFF" />
+                                                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#4DFFFFFF" />
+                                                </ResourceDictionary>
+                                            </ResourceDictionary.ThemeDictionaries>
+                                        </ResourceDictionary>
+                                    </Button.Resources>
+                                </Button>
+                            </Grid>
                         </TreeViewItem>
                     </DataTemplate>
                 </TreeView.ItemTemplate>
@@ -187,6 +225,7 @@
             <local:KanbanBoard x:Name="Board" Grid.Row="3" Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" />
             <ListView x:Name="TaskList" Grid.Row="3" ItemsSource="{x:Bind VM.Tasks}" Visibility="{x:Bind VM.ShowList, Mode=OneWay}"
                       KeyDown="TaskList_KeyDown" DoubleTapped="TaskList_DoubleTapped" AutomationProperties.Name="タスク一覧"
+                      ContextRequested="List_ContextRequested" PointerMoved="List_PointerMoved" PointerExited="List_PointerExited"
                       SelectionMode="Single" SelectionChanged="TaskList_SelectionChanged"
                       CanReorderItems="True" CanDragItems="True" AllowDrop="True"
                       DragItemsCompleted="TaskList_DragItemsCompleted">
@@ -203,11 +242,13 @@
                 </ListView.GroupStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:TaskVM">
-                        <Grid ColumnSpacing="8" Padding="0,2" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}">
+                        <Grid ColumnSpacing="8" Padding="0,2" Background="Transparent" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
+                              ContextRequested="Row_ContextRequested">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
@@ -238,12 +279,25 @@
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <TextBlock Grid.Column="5" Text="{x:Bind StatusName, Mode=OneWay}" VerticalAlignment="Center"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <Grid.ContextFlyout>
-                                <MenuFlyout>
-                                    <MenuFlyoutItem Text="別のセクションへ移動…" Tag="{x:Bind}" Click="MoveTask_Click" />
-                                    <MenuFlyoutItem Text="削除" Tag="{x:Bind}" Click="DeleteTask_Click" />
-                                </MenuFlyout>
-                            </Grid.ContextFlyout>
+                            <Button x:Name="MoreButton" Grid.Column="6" Content="…" Opacity="0" MinWidth="0" MinHeight="28" Padding="8,0"
+                                    Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+                                    Click="RowMore_Click" GotFocus="More_GotFocus" LostFocus="More_LostFocus"
+                                    AutomationProperties.Name="メニュー">
+                                    <Button.Resources>
+                                        <ResourceDictionary>
+                                            <ResourceDictionary.ThemeDictionaries>
+                                                <ResourceDictionary x:Key="Light">
+                                                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#26000000" />
+                                                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#40000000" />
+                                                </ResourceDictionary>
+                                                <ResourceDictionary x:Key="Dark">
+                                                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#33FFFFFF" />
+                                                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#4DFFFFFF" />
+                                                </ResourceDictionary>
+                                            </ResourceDictionary.ThemeDictionaries>
+                                        </ResourceDictionary>
+                                    </Button.Resources>
+                                </Button>
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>

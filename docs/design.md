@@ -189,3 +189,8 @@ AppSetting(key, value)
 ## v0.7.6 の追加(M8 8-3)
 - Data: `QueryTasksAsync` はグループ指定(かんばんでない)のとき、セクション順 → タスク順で返す。`GetOrCreateDefaultSectionAsync`(グループの「未分類」を取得/作成)。設定キー `SettingKeys.GroupListMode`。
 - App: `MainViewModel.CurrentGroupNode` / `IsGroupList` / `ShowGroupedList` / `GroupListGrouped`、`TaskGroup`(見出し付き一覧の 1 セクション)、`MainWindow.ApplyTaskListSource`(一覧の表示元を通常 / グループ化で切替)。
+
+## v0.7.7 の追加(M8 8-6)
+- Core: `Shortcuts.cs`(`ShortcutCommand` / `ShortcutScope` / `KeyChord` / `KeyNames` / `ShortcutRules`: 定義・既定・検証・保存形式)。
+- Data: 設定キー `SettingKeys.Shortcuts`。
+- App: `MainWindow.Shortcuts`(ルートの KeyDown でどこでも有効なコマンド、一覧・検索欄のコマンドは各 KeyDown で `ChordOf` と照合)、`MainViewModel.LoadShortcutsAsync/SaveShortcutsAsync`、設定画面 `SettingsDialog.BuildShortcutsEditor`(キーのボタンを押してから割り当てるキーを押す。変更はその場で保存・反映)。

@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window
         RegisterShortcuts();
         Root.Loaded += async (_, _) => await Safe(async () =>
         {
+            _shortcuts = await VM.LoadShortcutsAsync();   // ユーザーのショートカット設定
             await VM.LoadAsync();
             await VM.RestoreStartupViewAsync();   // 設定に従って、最後の画面 / 今日 / すべて を開く
         });

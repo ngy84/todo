@@ -16,10 +16,10 @@ namespace ToDo.App;
 /// <summary>添付ファイル(追加・貼り付け・ドラッグ&ドロップ・プレビュー・開く)。</summary>
 public sealed partial class MainWindow
 {
-    /// <summary>テキスト入力欄以外にフォーカスがあるときの Ctrl+V を、添付の貼り付けとして扱う。</summary>
+    /// <summary>テキスト入力欄以外にフォーカスがあるときの貼り付けのショートカット(既定 Ctrl+V)を、添付の貼り付けとして扱う。</summary>
     private void RegisterPasteAccelerator()
     {
-        AddCtrlShortcut(Windows.System.VirtualKey.V, () =>
+        _globalShortcutActions[ShortcutCommand.PasteAttachment] = (() =>
         {
             // 入力欄の通常の貼り付けは邪魔しない
             var focused = FocusManager.GetFocusedElement(Root.XamlRoot);

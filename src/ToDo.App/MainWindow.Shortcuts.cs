@@ -1,79 +1,103 @@
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using ToDo.Core;
 using Windows.System;
+using Windows.UI.Core;
 
 namespace ToDo.App;
 
-/// <summary>キーボードショートカット(仕様 5 章): Ctrl+N 新規タスク / Ctrl+F 検索 / Del 削除 / Space 完了切替。</summary>
+/// <summary>
+/// キーボードショートカット(仕様 5 章・D-022)。割り当ては設定でユーザーが変更できる(<see cref="ShortcutRules"/>)。
+/// 既定: Ctrl+N 新規タスク / Ctrl+F 検索 / Ctrl+V 添付の貼り付け / Delete 削除 / Space 完了切替 / Esc 検索語の消去。
+/// </summary>
 public sealed partial class MainWindow
 {
+    private Dictionary<ShortcutCommand, KeyChord> _shortcuts = ShortcutRules.Defaults();
+
+    /// <summary>現在の割り当て(設定画面が編集の起点にする)。</summary>
+    internal IReadOnlyDictionary<ShortcutCommand, KeyChord> Shortcuts => _shortcuts;
+
+    // どこでも有効なコマンド。KeyboardAccelerator を使うと「Ctrl+V」などのツールヒントがマウス付近に出るため、
+    // ルートの KeyDown(処理済みのキーも受け取る)で扱う。戻り値は「処理した(既定の動作を止める)か」。
+    private readonly Dictionary<ShortcutCommand, Func<bool>> _globalShortcutActions = new();
+
     private void RegisterShortcuts()
     {
-        AddShortcut(VirtualKey.N, async () =>
+        _globalShortcutActions[ShortcutCommand.NewTask] = () =>
         {
-            if (!VM.CanQuickAdd)
-            {
-                await ShowMessageAsync("タスクを追加するセクションを選択してください。");
-                return;
-            }
-            QuickAddBox.Focus(FocusState.Keyboard);
-        });
-
-        AddShortcut(VirtualKey.F, () =>
+            _ = NewTaskShortcutAsync();
+            return true;
+        };
+        _globalShortcutActions[ShortcutCommand.Search] = () =>
         {
             SearchBox.Focus(FocusState.Keyboard);
             SearchBox.SelectAll();
-            return Task.CompletedTask;
-        });
+            return true;
+        };
+        Root.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(Root_ShortcutKeyDown), true);
 
-        // 検索欄で Esc を押すと検索語を消す
+        // 検索欄: 検索語の消去(既定 Esc)
         SearchBox.KeyDown += (_, e) =>
         {
-            if (e.Key != VirtualKey.Escape || SearchBox.Text.Length == 0) return;
+            if (SearchBox.Text.Length == 0 || ChordOf(e.Key) != _shortcuts[ShortcutCommand.ClearSearch]) return;
             SearchBox.Text = "";
             e.Handled = true;
         };
     }
 
-    // Ctrl+キーのショートカット。KeyboardAccelerator を使うと「Ctrl+V」などのツールヒントがマウス付近に出るため、
-    // ルートの KeyDown(処理済みのキーも受け取る)で扱う。戻り値は「処理した(既定の動作を止める)か」。
-    private readonly Dictionary<VirtualKey, Func<bool>> _ctrlShortcuts = new();
-
-    private void AddShortcut(VirtualKey key, Func<Task> action) =>
-        AddCtrlShortcut(key, () => { _ = action(); return true; });
-
-    private void AddCtrlShortcut(VirtualKey key, Func<bool> handler)
+    private async Task NewTaskShortcutAsync()
     {
-        if (_ctrlShortcuts.Count == 0)
-            Root.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(Root_ShortcutKeyDown), true);
-        _ctrlShortcuts[key] = handler;
+        if (!VM.CanQuickAdd)
+        {
+            await ShowMessageAsync("タスクを追加するグループまたはセクションを選択してください。");
+            return;
+        }
+        QuickAddBox.Focus(FocusState.Keyboard);
+    }
+
+    /// <summary>押されたキーと、そのときの Ctrl / Shift / Alt の状態から、キーの組み合わせを作る。</summary>
+    private static KeyChord ChordOf(VirtualKey key)
+    {
+        static bool Down(VirtualKey k) =>
+            InputKeyboardSource.GetKeyStateForCurrentThread(k).HasFlag(CoreVirtualKeyStates.Down);
+        return new KeyChord((int)key, Down(VirtualKey.Control), Down(VirtualKey.Shift), Down(VirtualKey.Menu));
     }
 
     private void Root_ShortcutKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (!_ctrlShortcuts.TryGetValue(e.Key, out var handler)) return;
-        var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
-            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
-        var alt = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu)
-            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
-        if (!ctrl || alt) return;
-        if (handler()) e.Handled = true;
+        if (e.Key is VirtualKey.Control or VirtualKey.Shift or VirtualKey.Menu or VirtualKey.LeftWindows or VirtualKey.RightWindows) return;
+        var chord = ChordOf(e.Key);
+        foreach (var (command, action) in _globalShortcutActions)
+        {
+            if (_shortcuts[command] != chord) continue;
+            if (action()) e.Handled = true;
+            return;
+        }
     }
 
-    /// <summary>タスク一覧にフォーカスがあるとき: Delete で削除(確認あり)、Space で完了/未完了の切替。</summary>
+    /// <summary>割り当てを反映して保存する(設定画面から呼ぶ)。</summary>
+    internal async Task SetShortcutsAsync(IReadOnlyDictionary<ShortcutCommand, KeyChord> map)
+    {
+        _shortcuts = new Dictionary<ShortcutCommand, KeyChord>(map);
+        await VM.SaveShortcutsAsync(_shortcuts);
+    }
+
+    /// <summary>タスク一覧にフォーカスがあるとき: 削除(確認あり)・完了/未完了の切替。</summary>
     private async void TaskList_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         // 行の中のチェックボックス・ボタン・入力欄の操作は、それぞれの標準の動作に任せる
         if (e.OriginalSource is CheckBox or Button or TextBox) return;
         if (VM.SelectedTask is not { } task) return;
 
-        if (e.Key == VirtualKey.Delete)
+        var chord = ChordOf(e.Key);
+        if (chord == _shortcuts[ShortcutCommand.DeleteTask])
         {
             e.Handled = true;
             await DeleteTaskWithConfirmAsync(task);
         }
-        else if (e.Key == VirtualKey.Space)
+        else if (chord == _shortcuts[ShortcutCommand.ToggleDone])
         {
             e.Handled = true;
             var hadSuccessor = false;

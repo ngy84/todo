@@ -276,6 +276,14 @@ public partial class MainViewModel : ObservableObject
         foreach (var item in SmartViews) item.Count = await _svc.CountAsync(item.View);
     }
 
+    // ───────── ショートカット(D-022) ─────────
+
+    public async Task<Dictionary<ShortcutCommand, KeyChord>> LoadShortcutsAsync() =>
+        ShortcutRules.Parse(await _svc.GetSettingAsync(SettingKeys.Shortcuts, ""));
+
+    public Task SaveShortcutsAsync(IReadOnlyDictionary<ShortcutCommand, KeyChord> map) =>
+        _svc.SetSettingAsync(SettingKeys.Shortcuts, ShortcutRules.Serialize(map));
+
     // ───────── 起動時の画面(D-022) ─────────
 
     private bool _startupRestored;

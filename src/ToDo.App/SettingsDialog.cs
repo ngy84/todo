@@ -7,6 +7,7 @@ using ToDo.App.ViewModels;
 using ToDo.Core;
 using ToDo.Data;
 using Windows.Storage.Pickers;
+using Windows.System;
 
 namespace ToDo.App;
 
@@ -55,13 +56,7 @@ public static class SettingsDialog
         var test = new Button { Content = "テスト通知を送る", IsEnabled = app.ToastAvailable };
         test.Click += (_, _) => app.SendTestToast();
 
-        var shortcuts = Caption(
-            "Ctrl+N: 新しいタスク(追加欄へ移動)\n"
-          + "Ctrl+F: 検索\n"
-          + "Ctrl+V: 添付(入力欄以外で、クリップボードのファイル・画像)\n"
-          + "Delete: 選択中のタスクを削除(一覧にフォーカスがあるとき)\n"
-          + "Space: 選択中のタスクの完了/未完了(一覧にフォーカスがあるとき)\n"
-          + "Shift+F10 / メニューキー: 右クリックメニュー(移動・削除・ステータス変更など)");
+        var shortcuts = BuildShortcutsEditor(window as MainWindow);
 
         var backupHelp = Caption(
             "下のボタンで、すべてのデータ(タスク・設定・添付ファイル)を ZIP に保存、または ZIP から復元できます。"
@@ -76,7 +71,7 @@ public static class SettingsDialog
         content.Children.Add(toastState);
         content.Children.Add(test);
         content.Children.Add(Separator());
-        content.Children.Add(new TextBlock { Text = "ショートカットキー", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        content.Children.Add(new TextBlock { Text = "ショートカットキー(クリックしてキーを押すと変更できます)", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         content.Children.Add(shortcuts);
         content.Children.Add(Separator());
         content.Children.Add(new TextBlock { Text = "バックアップ / 復元", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
@@ -101,6 +96,149 @@ public static class SettingsDialog
         // ContentDialog は同時に 1 つしか開けないため、ダイアログを閉じてからバックアップ/復元の操作を始める
         if (result == ContentDialogResult.Primary) await ExportAsync(window, xamlRoot);
         else if (result == ContentDialogResult.Secondary) await RestoreAsync(window, xamlRoot);
+    }
+
+    // ───────── ショートカットの割り当て(D-022) ─────────
+
+    private static readonly VirtualKey[] ModifierKeys =
+    {
+        VirtualKey.Control, VirtualKey.LeftControl, VirtualKey.RightControl, VirtualKey.Shift, VirtualKey.LeftShift,
+        VirtualKey.RightShift, VirtualKey.Menu, VirtualKey.LeftMenu, VirtualKey.RightMenu, VirtualKey.LeftWindows, VirtualKey.RightWindows,
+    };
+
+    private static bool IsDown(VirtualKey k) =>
+        Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(k).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
+    /// <summary>
+    /// コマンドごとに「現在のキー」ボタンと「既定に戻す」ボタンを並べる。キーのボタンを押してから割り当てたいキーを押す。
+    /// 変更は検証(予約キー・場所に合わない・重複)に通ったものだけを、その場で保存して反映する。
+    /// </summary>
+    private static UIElement BuildShortcutsEditor(MainWindow? main)
+    {
+        var panel = new StackPanel { Spacing = 6 };
+        if (main == null) return panel;
+
+        var working = new Dictionary<ShortcutCommand, KeyChord>(main.Shortcuts);
+        var error = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap, FontSize = 12,
+            Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.IndianRed),
+            Visibility = Visibility.Collapsed,
+        };
+        var buttons = new Dictionary<ShortcutCommand, Button>();
+        ShortcutCommand? capturing = null;
+
+        void Refresh(ShortcutCommand command)
+        {
+            var isDefault = working[command] == ShortcutRules.DefinitionOf(command).Default;
+            buttons[command].Content = capturing == command ? "キーを押してください…" : working[command].ToString();
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(buttons[command],
+                $"{ShortcutRules.DefinitionOf(command).Label}のキー: {working[command]}");
+            if (buttons[command].Tag is Button reset) reset.IsEnabled = !isDefault;
+        }
+
+        void ShowError(string? message)
+        {
+            error.Text = message ?? "";
+            error.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        async Task Commit()
+        {
+            try { await main.SetShortcutsAsync(working); }
+            catch (Exception ex) { AppLog.Error("Shortcuts.Save", ex); ShowError("ショートカットを保存できませんでした。"); }
+        }
+
+        foreach (var def in ShortcutRules.Definitions)
+        {
+            var command = def.Command;
+            var key = new Button { MinWidth = 150, HorizontalContentAlignment = HorizontalAlignment.Center };
+            var reset = new Button { Content = "既定", Padding = new Thickness(8, 4, 8, 4) };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(reset, $"{def.Label}を既定のキーに戻す");
+            key.Tag = reset;
+            buttons[command] = key;
+
+            key.Click += (_, _) =>
+            {
+                var previous = capturing;
+                capturing = command;
+                ShowError(null);
+                if (previous is { } p && p != command) Refresh(p);
+                Refresh(command);
+                key.Focus(FocusState.Programmatic);
+            };
+            key.LostFocus += (_, _) =>
+            {
+                if (capturing != command) return;
+                capturing = null;
+                Refresh(command);
+            };
+            // Space/Enter でボタンが押された扱いになるのを防ぐ
+            key.PreviewKeyUp += (_, e) => { if (capturing == command) e.Handled = true; };
+            key.PreviewKeyDown += async (_, e) =>
+            {
+                if (capturing != command) return;
+                e.Handled = true;
+                if (ModifierKeys.Contains(e.Key)) return;                                    // 修飾キーだけでは確定しない
+                if (e.Key == VirtualKey.Escape && !IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Menu) && !IsDown(VirtualKey.Shift))
+                {
+                    capturing = null;                                                        // Esc は取り消し
+                    Refresh(command);
+                    return;
+                }
+
+                var chord = new KeyChord((int)e.Key, IsDown(VirtualKey.Control), IsDown(VirtualKey.Shift), IsDown(VirtualKey.Menu));
+                capturing = null;
+                if (ShortcutRules.Validate(command, chord, working) is { } problem)
+                {
+                    ShowError(problem);
+                    Refresh(command);
+                    return;
+                }
+                working[command] = chord;
+                ShowError(null);
+                Refresh(command);
+                await Commit();
+            };
+            reset.Click += async (_, _) =>
+            {
+                var defaultChord = ShortcutRules.DefinitionOf(command).Default;
+                if (ShortcutRules.Validate(command, defaultChord, working) is { } problem)
+                {
+                    ShowError(problem);   // 既定のキーを別のコマンドが使っている
+                    return;
+                }
+                working[command] = defaultChord;
+                ShowError(null);
+                Refresh(command);
+                await Commit();
+            };
+
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(new TextBlock { Text = def.Label, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+            Grid.SetColumn(key, 1); row.Children.Add(key);
+            Grid.SetColumn(reset, 2); row.Children.Add(reset);
+            panel.Children.Add(row);
+            Refresh(command);
+        }
+
+        var resetAll = new Button { Content = "すべて既定に戻す", HorizontalAlignment = HorizontalAlignment.Right };
+        resetAll.Click += async (_, _) =>
+        {
+            capturing = null;
+            foreach (var (c, chord) in ShortcutRules.Defaults()) working[c] = chord;
+            ShowError(null);
+            foreach (var c in buttons.Keys) Refresh(c);
+            await Commit();
+        };
+        panel.Children.Add(error);
+        panel.Children.Add(resetAll);
+        panel.Children.Add(Caption("Shift+F10 / メニューキー: 右クリックメニュー(移動・削除・ステータス変更など。変更できません)\n"
+          + "割り当てできないキー: Ctrl+C/X/A/Z/Y(入力欄の標準操作)・Alt+F4・Tab・Enter など。"));
+        return panel;
     }
 
     // ───────── バックアップ / 復元 ─────────

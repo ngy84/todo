@@ -67,6 +67,12 @@ public class TaskItem
     /// <summary>かんばんの同一列内での並び順(列=ステータスごとに 0.. で採番)。</summary>
     public int KanbanOrder { get; set; }
 
+    /// <summary>通知日時(UTC)。未設定なら通知しない(D-015: 期限はローカル、通知日時は UTC)。</summary>
+    public DateTime? NotifyAt { get; set; }
+
+    /// <summary>通知済みの時刻(UTC)。通知日時の変更・スヌーズで null に戻る。二重通知と見逃し判定に使う。</summary>
+    public DateTime? NotifiedAt { get; set; }
+
     public List<Subtask> Subtasks { get; set; } = new();
     public List<Tag> Tags { get; set; } = new();
 
@@ -97,4 +103,11 @@ public class Tag
     public string Color { get; set; } = "#808080";
 
     public List<TaskItem> Tasks { get; set; } = new();
+}
+
+/// <summary>アプリ設定(キー/値)。</summary>
+public class AppSetting
+{
+    public string Key { get; set; } = "";
+    public string Value { get; set; } = "";
 }

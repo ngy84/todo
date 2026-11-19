@@ -1,0 +1,94 @@
+using Microsoft.EntityFrameworkCore;
+using ToDo.Core;
+using ToDo.Core.Models;
+
+namespace ToDo.Data;
+
+/// <summary>通知対象のタスク(トースト表示に必要な情報)。</summary>
+public record DueNotification(
+    Guid TaskId, string Title, string Location, DateTime? DueDate, bool DueHasTime, DateTime NotifyAtUtc);
+
+// v0.5.0: 通知・設定
+public partial class TodoService
+{
+    // ───────── 通知日時 ─────────
+
+    /// <summary>通知日時(UTC)を設定する(null で解除)。通知済みの印はクリアされ、再び通知対象になる。</summary>
+    public async Task SetNotifyAtAsync(Guid taskId, DateTime? notifyAtUtc)
+    {
+        await using var db = await _factory.CreateDbContextAsync();
+        var t = await db.Tasks.FindAsync(taskId) ?? throw NotFound("タスク");
+        t.NotifyAt = notifyAtUtc is { } v ? DateTime.SpecifyKind(NotifyRules.Truncate(v), DateTimeKind.Utc) : null;
+        t.NotifiedAt = null;
+        t.UpdatedAt = _now();
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>スヌーズ: 指定時刻(UTC)へ通知日時を移し、再び通知対象にする。</summary>
+    public Task SnoozeAsync(Guid taskId, DateTime untilUtc) => SetNotifyAtAsync(taskId, untilUtc);
+
+    // 未完了(完了種別でない)で、通知日時が設定され、まだ通知していないタスク
+    private static IQueryable<TaskItem> Notifiable(TodoDbContext db) =>
+        db.Tasks.Where(t => t.NotifyAt != null && t.NotifiedAt == null && t.Status!.Kind != StatusKind.Done);
+
+    /// <summary>通知日時が <paramref name="utcNow"/> 以前で、まだ通知していないタスク(通知日時の古い順)。</summary>
+    public async Task<List<DueNotification>> GetPendingNotificationsAsync(DateTime utcNow)
+    {
+        await using var db = await _factory.CreateDbContextAsync();
+        var tasks = await Notifiable(db).AsNoTracking()
+            .Where(t => t.NotifyAt <= utcNow)
+            .Include(t => t.Section!).ThenInclude(s => s.Group)
+            .OrderBy(t => t.NotifyAt)
+            .ToListAsync();
+        return tasks.Select(t => new DueNotification(
+            t.Id, t.Title, $"{t.Section!.Group!.Name} / {t.Section.Name}", t.DueDate, t.DueHasTime, t.NotifyAt!.Value)).ToList();
+    }
+
+    /// <summary>未通知のタスクのうち最も早い通知日時(UTC)。無ければ null。</summary>
+    public async Task<DateTime?> GetNextNotifyAtAsync()
+    {
+        await using var db = await _factory.CreateDbContextAsync();
+        return await Notifiable(db).AsNoTracking().OrderBy(t => t.NotifyAt).Select(t => t.NotifyAt).FirstOrDefaultAsync();
+    }
+
+    /// <summary>通知済みにする。</summary>
+    public async Task MarkNotifiedAsync(IEnumerable<Guid> taskIds, DateTime utcNow)
+    {
+        var ids = taskIds.ToList();
+        if (ids.Count == 0) return;
+        await using var db = await _factory.CreateDbContextAsync();
+        var tasks = await db.Tasks.Where(t => ids.Contains(t.Id)).ToListAsync();
+        foreach (var t in tasks) t.NotifiedAt = DateTime.SpecifyKind(utcNow, DateTimeKind.Utc);
+        await db.SaveChangesAsync();
+    }
+
+    // ───────── 設定 ─────────
+
+    public async Task<string> GetSettingAsync(string key, string defaultValue = "")
+    {
+        await using var db = await _factory.CreateDbContextAsync();
+        var s = await db.Settings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == key);
+        return s?.Value ?? defaultValue;
+    }
+
+    public async Task SetSettingAsync(string key, string value)
+    {
+        await using var db = await _factory.CreateDbContextAsync();
+        var s = await db.Settings.FindAsync(key);
+        if (s == null) db.Settings.Add(new AppSetting { Key = key, Value = value });
+        else s.Value = value;
+        await db.SaveChangesAsync();
+    }
+
+    public async Task<bool> GetBoolSettingAsync(string key, bool defaultValue) =>
+        (await GetSettingAsync(key, defaultValue ? "1" : "0")) == "1";
+
+    public Task SetBoolSettingAsync(string key, bool value) => SetSettingAsync(key, value ? "1" : "0");
+}
+
+/// <summary>設定のキー。</summary>
+public static class SettingKeys
+{
+    /// <summary>常駐する(Windows 起動時に自動起動し、ウィンドウを閉じてもタスクトレイに残る)。既定は有効(D-005)。</summary>
+    public const string Resident = "resident";
+}

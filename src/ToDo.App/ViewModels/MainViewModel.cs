@@ -63,6 +63,12 @@ public partial class MainViewModel : ObservableObject
     /// <summary>一覧を読み込み直した直後に通知する(かんばんの再構築用)。</summary>
     public event Action? TasksReloaded;
 
+    /// <summary>通知日時が変わった(スケジューラの待機を再計算させる)。</summary>
+    public event Action? NotifyScheduleChanged;
+
+    /// <summary>絞り込み(検索・タグ・完了非表示)を内部的に解除した。View 側の入力欄を初期状態へ戻す。</summary>
+    public event Action? FiltersReset;
+
     private const string HeaderEmpty = "セクションまたはビューを選択してください";
 
     /// <summary>選択中のセクション(グループ選択時・ビュー選択時は null)。</summary>
@@ -428,6 +434,47 @@ public partial class MainViewModel : ObservableObject
         await _svc.MoveTaskAsync(taskId, sectionId, int.MaxValue);
         SelectedTask = null;
         await ReloadTasksAsync();
+    }
+
+    // ───────── 通知 ─────────
+
+    /// <summary>通知日時(ローカル時刻)を設定する(null で解除)。</summary>
+    public async Task SetNotifyAsync(DateTime? local)
+    {
+        if (CurrentTask == null) return;
+        var id = CurrentTask.Id;
+        await _svc.SetNotifyAtAsync(id, local is { } l ? NotifyRules.ToUtc(l) : null);
+        NotifyScheduleChanged?.Invoke();
+        await RefreshTaskAsync(id);
+    }
+
+    /// <summary>クイック設定(1 時間後・今日の夕方・明日の朝・期限の N 前)。</summary>
+    public async Task SetQuickNotifyAsync(QuickNotify kind)
+    {
+        if (CurrentTask == null) return;
+        var local = NotifyRules.Quick(kind, DateTime.Now, CurrentTask.DueDate, CurrentTask.DueHasTime)
+            ?? throw new TodoRuleException("この設定には期限が必要です。先に期限を設定してください。");
+        await SetNotifyAsync(local);
+    }
+
+    /// <summary>指定のタスクを選択して詳細を開く(トーストの「開く」から)。絞り込みで隠れていれば解除する。</summary>
+    public async Task OpenTaskAsync(Guid taskId)
+    {
+        var t = await _svc.GetTaskAsync(taskId);
+        if (t == null) return;
+
+        await LoadAsync(t.SectionId);
+        await ReloadTasksAsync();
+        if (Tasks.All(x => x.Id != taskId))
+        {
+            _filterTagIds.Clear();
+            Keyword = "";
+            HideDone = false;
+            TagMatchAll = false;
+            FiltersReset?.Invoke();
+            await ReloadTasksAsync();
+        }
+        SelectedTask = Tasks.FirstOrDefault(x => x.Id == taskId);
     }
 
     // ───────── かんばん・ステータス編集 ─────────

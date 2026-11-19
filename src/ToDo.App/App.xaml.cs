@@ -1,6 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.Windows.AppLifecycle;
+using Microsoft.Windows.AppNotifications;
+using ToDo.App.Native;
+using ToDo.App.Notifications;
 using ToDo.App.ViewModels;
 using ToDo.Data;
 
@@ -8,24 +13,204 @@ namespace ToDo.App;
 
 public partial class App : Application
 {
-    private Window? _window;
+    private MainWindow? _window;
+    private DispatcherQueue? _dispatcher;
+    private readonly ToastService _toast = new();
+    private NotificationHost? _host;
+    private TrayIcon? _tray;
+    private bool _exiting;
+    private bool _resident = true;
 
     public static IServiceProvider Services { get; private set; } = null!;
+
+    private static App? s_current;
+
+    /// <summary>実行中の App(他スレッドからの転送起動でも参照できるよう、コンストラクターで保持する)。</summary>
+    public static new App Current => s_current ?? (App)Application.Current;
+
+    /// <summary>トースト通知を使える状態か(登録に失敗した環境では false)。</summary>
+    public bool ToastAvailable => _toast.IsAvailable;
+
+    /// <summary>常駐設定(自動起動 + トレイ常駐 + 閉じてもトレイに残る)。</summary>
+    public bool ResidentEnabled => _resident;
 
     public App()
     {
         InitializeComponent();
-        UnhandledException += (_, e) => AppLog.Error("UnhandledException", e.Exception);
+        s_current = this;
+        // 常駐アプリが一時的なエラーで終了しないよう、記録したうえで処理を継続する
+        UnhandledException += (_, e) =>
+        {
+            AppLog.Error("UnhandledException", e.Exception);
+            e.Handled = true;
+        };
     }
 
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
         Services = BuildServices();
         InitializeDatabase();
+        _dispatcher = DispatcherQueue.GetForCurrentThread();
 
-        _window = new MainWindow(Services.GetRequiredService<MainViewModel>());
-        _window.Activate();
+        var svc = Services.GetRequiredService<TodoService>();
+        var vm = Services.GetRequiredService<MainViewModel>();
+        _resident = svc.GetBoolSettingAsync(SettingKeys.Resident, true).GetAwaiter().GetResult();
+
+        _window = new MainWindow(vm);
+        _window.AppWindow.Closing += OnWindowClosing;
+
+        // 通知: トーストの操作を受け付け、スケジューラを開始する
+        _toast.ActionInvoked += action => RunOnUi(() => HandleActionAsync(action));
+        _toast.Initialize();
+        _host = new NotificationHost(svc, _toast)
+        {
+            DataChanged = () => vm.LoadAsync(),
+            OpenRequested = OpenAsync,
+        };
+        vm.NotifyScheduleChanged += () => _host.Wake();
+        ApplyResident(_resident);
+        _host.Start();
+
+        var launchAction = GetLaunchToastAction();
+        var background = Environment.GetCommandLineArgs()
+            .Any(a => string.Equals(a, StartupRegistration.BackgroundArg, StringComparison.OrdinalIgnoreCase));
+
+        if (launchAction != null)
+            _ = HandleLaunchActionAsync(launchAction);           // トーストの操作で起動された
+        else if (!background || !_resident)
+            ShowWindow();                                        // 通常起動(トレイが無ければ背景起動でも表示する)
     }
+
+    // ───────── ウィンドウ・常駐 ─────────
+
+    public void ShowWindow()
+    {
+        if (_window != null) WindowNative.Bring(_window);
+    }
+
+    private void OnWindowClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
+    {
+        // 常駐中は閉じるボタンでトレイへ格納する(終了はトレイのメニューから)
+        if (_resident && !_exiting && _window != null)
+        {
+            args.Cancel = true;
+            WindowNative.HideToTray(_window);
+        }
+    }
+
+    /// <summary>常駐設定を変更して反映する(設定画面から)。</summary>
+    public async Task SetResidentAsync(bool enabled)
+    {
+        await Services.GetRequiredService<TodoService>().SetBoolSettingAsync(SettingKeys.Resident, enabled);
+        ApplyResident(enabled);
+    }
+
+    private void ApplyResident(bool enabled)
+    {
+        _resident = enabled;
+        if (enabled)
+        {
+            if (_tray == null)
+            {
+                _tray = new TrayIcon("ToDo");
+                _tray.OpenRequested += () => RunOnUi(() => { ShowWindow(); return Task.CompletedTask; });
+                _tray.ExitRequested += () => RunOnUi(() => { ExitApplication(); return Task.CompletedTask; });
+            }
+            _tray.Show();
+        }
+        else
+        {
+            _tray?.Hide();
+            // 非表示のまま常駐をやめるとウィンドウに到達できなくなるため、表示しておく
+            ShowWindow();
+        }
+        StartupRegistration.Apply(enabled);
+    }
+
+    public void ExitApplication()
+    {
+        _exiting = true;
+        _host?.Stop();
+        _tray?.Dispose();
+        _toast.Unregister();
+        _window?.Close();
+        Exit();
+    }
+
+    // ───────── 通知の操作 ─────────
+
+    public void SendTestToast() => _toast.ShowTest();
+
+    private async Task HandleActionAsync(ToastAction action)
+    {
+        if (_host == null) return;
+        if (action.Action == ToastAction.Open) await OpenAsync(action.TaskId);
+        else await _host.HandleActionAsync(action);
+    }
+
+    /// <summary>
+    /// トーストの操作でアプリが起動された場合の処理。「開く」以外(完了・スヌーズ)は画面を出さずに処理し、
+    /// 常駐しない設定なら処理後に終了する(目に見えないまま居座らないように)。
+    /// </summary>
+    private async Task HandleLaunchActionAsync(ToastAction action)
+    {
+        await HandleActionAsync(action);
+        if (action.Action != ToastAction.Open && !_resident) ExitApplication();
+    }
+
+
+    /// <summary>ウィンドウを前面に出し、指定のタスクを開く。</summary>
+    private async Task OpenAsync(Guid? taskId)
+    {
+        ShowWindow();
+        if (taskId is { } id)
+            await Services.GetRequiredService<MainViewModel>().OpenTaskAsync(id);
+    }
+
+    private static ToastAction? GetLaunchToastAction()
+    {
+        try
+        {
+            var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
+            return ToActionOrNull(activation);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("GetLaunchToastAction", ex);
+            return null;
+        }
+    }
+
+    private static ToastAction? ToActionOrNull(AppActivationArguments activation) =>
+        activation.Kind == ExtendedActivationKind.AppNotification && activation.Data is AppNotificationActivatedEventArgs n
+            ? ToastService.Parse(n.Arguments, n.UserInput)
+            : null;
+
+    /// <summary>2 つ目のインスタンスの起動(またはトーストのクリック)が、実行中のインスタンスへ転送されて届く。</summary>
+    public static void OnRedirectedActivation(AppActivationArguments activation)
+    {
+        var app = Current;
+        var action = ToActionOrNull(activation);
+        app.RunOnUi(() => action != null ? app.HandleActionAsync(action) : OpenWindowAsync(app));
+
+        static Task OpenWindowAsync(App a)
+        {
+            a.ShowWindow();
+            return Task.CompletedTask;
+        }
+    }
+
+    private void RunOnUi(Func<Task> action)
+    {
+        if (_dispatcher == null) return;
+        _dispatcher.TryEnqueue(async () =>
+        {
+            try { await action(); }
+            catch (Exception ex) { AppLog.Error("RunOnUi", ex); }
+        });
+    }
+
+    // ───────── 初期化 ─────────
 
     private static IServiceProvider BuildServices()
     {

@@ -22,6 +22,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <ListView x:Name="SmartViewList" Grid.Row="0" ItemsSource="{x:Bind VM.SmartViews}"
@@ -75,6 +76,8 @@
                     </DataTemplate>
                 </TreeView.ItemTemplate>
             </TreeView>
+            <Button x:Name="SettingsButton" Grid.Row="5" Content="⚙ 設定" HorizontalAlignment="Stretch"
+                    Click="SettingsButton_Click" AutomationProperties.Name="設定" />
         </Grid>
 
         <!-- 中央: タスク一覧 -->
@@ -200,6 +203,36 @@
                                     MinuteIncrement="5" Visibility="Collapsed" TimeChanged="DueTimePicker_TimeChanged"
                                     AutomationProperties.Name="期限の時刻" />
                     </Grid>
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="通知" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CalendarDatePicker x:Name="NotifyDatePicker" PlaceholderText="通知なし" HorizontalAlignment="Stretch"
+                                            DateChanged="NotifyDatePicker_DateChanged" AutomationProperties.Name="通知の日付" />
+                        <TimePicker x:Name="NotifyTimePicker" Grid.Column="1" ClockIdentifier="24HourClock" MinuteIncrement="5"
+                                    TimeChanged="NotifyTimePicker_TimeChanged" AutomationProperties.Name="通知の時刻" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <DropDownButton Content="クイック設定" AutomationProperties.Name="通知のクイック設定">
+                            <DropDownButton.Flyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem Text="1 時間後" Tag="OneHourLater" Click="QuickNotify_Click" />
+                                    <MenuFlyoutItem Text="今日の夕方(18:00)" Tag="ThisEvening" Click="QuickNotify_Click" />
+                                    <MenuFlyoutItem Text="明日の朝(9:00)" Tag="TomorrowMorning" Click="QuickNotify_Click" />
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem Text="期限の 10 分前" Tag="TenMinutesBeforeDue" Click="QuickNotify_Click" />
+                                    <MenuFlyoutItem Text="期限の 1 時間前" Tag="OneHourBeforeDue" Click="QuickNotify_Click" />
+                                    <MenuFlyoutItem Text="期限の前日(9:00)" Tag="DayBeforeDue" Click="QuickNotify_Click" />
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                        <Button Content="解除" Click="NotifyClear_Click" AutomationProperties.Name="通知を解除" />
+                    </StackPanel>
                 </StackPanel>
 
                 <StackPanel Spacing="6">

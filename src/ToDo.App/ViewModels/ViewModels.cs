@@ -92,6 +92,9 @@ public partial class TaskVM : ObservableObject
     [ObservableProperty] private bool _hasRecurrence;
     [ObservableProperty] private string _recurrenceText = "";
 
+    /// <summary>通知日時の表示(例: 「🔔 6/15(月) 09:00」)。未設定なら空。</summary>
+    [ObservableProperty] private string _notifyText = "";
+
     [ObservableProperty] private string _tagsText = "";
     [ObservableProperty] private bool _hasTags;
 
@@ -134,7 +137,8 @@ public partial class TaskVM : ObservableObject
         HasTags = tags.Count > 0;
 
         Location = t.Section?.Group is { } g2 ? $"{g2.Name} / {t.Section.Name}" : Location;
-        SubText = string.Join("   ", new[] { _showLocation ? Location : "", TagsText }.Where(s => s.Length > 0));
+        NotifyText = t.NotifyAt is { } notifyUtc ? "🔔 " + FormatDue(NotifyRules.ToLocal(notifyUtc), true) : "";
+        SubText = string.Join("   ", new[] { _showLocation ? Location : "", TagsText, NotifyText }.Where(s => s.Length > 0));
         HasSubText = SubText.Length > 0;
     }
 

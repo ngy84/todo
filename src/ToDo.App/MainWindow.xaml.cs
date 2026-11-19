@@ -26,6 +26,7 @@ public sealed partial class MainWindow : Window
         Title = "ToDo";
         VM.PropertyChanged += VM_PropertyChanged;
         WireKanbanBoard();
+        VM.FiltersReset += VM_FiltersReset;
         Root.Loaded += async (_, _) => await Safe(() => VM.LoadAsync());
     }
 
@@ -132,6 +133,17 @@ public sealed partial class MainWindow : Window
             DescBox.Text = t.Description;
             StatusCombo.SelectedItem = VM.GroupStatuses.FirstOrDefault(s => s.Id == t.StatusId);
             FlagToggle.IsChecked = t.Flag;
+            if (t.NotifyAt is { } notifyUtc)
+            {
+                var nl = NotifyRules.ToLocal(notifyUtc);
+                NotifyDatePicker.Date = new DateTimeOffset(nl.Date, TimeZoneInfo.Local.GetUtcOffset(nl.Date));
+                NotifyTimePicker.Time = nl.TimeOfDay;
+            }
+            else
+            {
+                NotifyDatePicker.Date = null;
+                NotifyTimePicker.Time = new TimeSpan(9, 0, 0);
+            }
             RecurrenceSummary.Text = t.Recurrence is { } rec ? RecurrenceDescriber.Describe(rec) : "なし";
             RecurrenceClearButton.IsEnabled = t.Recurrence != null;
 
@@ -495,5 +507,48 @@ public sealed partial class MainWindow : Window
         if (VM.CurrentTask?.Recurrence == null) return;
         if (await ConfirmAsync("繰り返しを解除します。以後、完了しても次回のタスクは作成されません。", "解除"))
             await Safe(() => VM.SetRecurrenceAsync(null));
+    }
+
+    // ───────── 詳細: 通知 ─────────
+
+    /// <summary>通知ピッカーの現在値を反映する(日付が未設定なら解除)。</summary>
+    private async Task ApplyNotifyAsync()
+    {
+        if (_loadingDetail || VM.CurrentTask == null) return;
+        DateTime? local = NotifyDatePicker.Date is { } d ? d.Date + NotifyTimePicker.Time : null;
+        if (!await Safe(() => VM.SetNotifyAsync(local)))
+            await VM.LoadDetailAsync(VM.CurrentTask.Id);
+    }
+
+    private async void NotifyDatePicker_DateChanged(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args) =>
+        await ApplyNotifyAsync();
+
+    private async void NotifyTimePicker_TimeChanged(object sender, TimePickerValueChangedEventArgs e) =>
+        await ApplyNotifyAsync();
+
+    private async void QuickNotify_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuFlyoutItem { Tag: string tag } && Enum.TryParse<QuickNotify>(tag, out var kind))
+            await Safe(() => VM.SetQuickNotifyAsync(kind));
+    }
+
+    private async void NotifyClear_Click(object sender, RoutedEventArgs e)
+    {
+        if (VM.CurrentTask?.NotifyAt == null) return;
+        await Safe(() => VM.SetNotifyAsync(null));
+    }
+
+    // ───────── 設定 ─────────
+
+    private async void SettingsButton_Click(object sender, RoutedEventArgs e) =>
+        await SettingsDialog.ShowAsync(Root.XamlRoot);
+
+    /// <summary>通知の「開く」で絞り込みを内部的に解除したとき、入力欄を初期状態へ戻す。</summary>
+    private void VM_FiltersReset()
+    {
+        SearchBox.Text = "";
+        HideDoneToggle.IsChecked = false;
+        TagMatchAllCheck.IsChecked = false;
+        TagFilterList.SelectedItems.Clear();
     }
 }

@@ -154,3 +154,15 @@ AppSetting(key, value)
 - Core(外部依存なし): `Recurrence`(設定と検証、複製)、`RecurrenceCalculator`(`Next` = 基準日の次の該当日、`NextForCompletion` = 完了時の次回期限(繰り上げ・基準切替)、`IsFinished` = 終了判定)、`RecurrenceDescriber`(「毎週 月・水」などの説明文)。
 - Data: `TodoService.SetRecurrenceAsync` / `HasSuccessorAsync` / `GenerateNextOccurrenceAsync`。完了種別への遷移を検出する 3 経路(`SetKindAsync`、`SetTaskStatusAsync`、`MoveTaskInKanbanAsync`)から、同一トランザクション内で次回タスクを追加する。次回タスクはタイトル・説明・フラグ・タグ・サブタスク(未完了)・設定を引き継ぎ、セクション末尾と「未着手」列の末尾に付く。
 - App: `RecurrenceEditor`(設定ダイアログ。入力のたびに説明文と「期限の次は…」を更新)。詳細ペインに「繰り返し」欄。一覧・カードは期限の前に「↻」を表示。繰り返しタスクの更新は一覧全体を再読込する(完了で行が増えるため)。
+
+## 12. v0.5.0 の追加(通知・常駐)
+
+- スキーマ: `Task.NotifyAt`(UTC)、`Task.NotifiedAt`(UTC)、`Settings(Key, Value)`(マイグレーション `AddNotifyAndSettings`)。
+- Core: `NotifyRules`(クイック設定の計算、スヌーズの計算、期限との差を保った移動、ローカル ⇔ UTC 変換)、`NotificationPlanner`(要約の判定)。
+- Data: `TodoService.SetNotifyAtAsync` / `SnoozeAsync` / `GetPendingNotificationsAsync` / `GetNextNotifyAtAsync` / `MarkNotifiedAsync`、設定の取得・保存(`GetBoolSettingAsync` など)。繰り返しの次回生成が通知日時を引き継ぐ。
+- App:
+  - `Program`(自前の `Main`、単一インスタンスと転送)、`App`(常駐・トレイ・自動起動・トーストの配線)。
+  - `Notifications/ToastService`(`AppNotificationBuilder` でトースト生成。ボタン: 完了にする / スヌーズ / 開く、スヌーズ時間のコンボボックス。タグでタスクごとに取り消し可能)、`Notifications/NotificationHost`(待機ループ、見逃し・要約、トーストの操作の処理)。
+  - `Native/TrayIcon`(Shell_NotifyIcon、右クリックメニュー、エクスプローラー再起動時の再登録)、`Native/StartupRegistration`(Run キー)、`Native/WindowNative`(トレイからの表示・前面化)。
+  - 通知の操作でタスクを開く際、絞り込み(検索・タグ・完了非表示)で隠れていれば内部的に解除する(`MainViewModel.OpenTaskAsync`)。
+- スレッド: スケジューラ・トーストの操作の処理はすべて UI スレッドの同期コンテキスト上で動作する(トーストの受信は別スレッドで届くため `DispatcherQueue` へ移す)。

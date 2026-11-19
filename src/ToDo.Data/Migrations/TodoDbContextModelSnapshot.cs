@@ -32,6 +32,20 @@ namespace ToDo.Data.Migrations
                     b.ToTable("TaskTag");
                 });
 
+            modelBuilder.Entity("ToDo.Core.Models.AppSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("Settings");
+                });
+
             modelBuilder.Entity("ToDo.Core.Models.Group", b =>
                 {
                     b.Property<Guid>("Id")
@@ -247,6 +261,12 @@ namespace ToDo.Data.Migrations
                     b.Property<int>("KanbanOrder")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("NotifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("NotifyAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("SectionId")
                         .HasColumnType("TEXT");
 
@@ -269,6 +289,8 @@ namespace ToDo.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DueDate");
+
+                    b.HasIndex("NotifyAt");
 
                     b.HasIndex("SeriesId");
 

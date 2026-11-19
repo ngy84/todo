@@ -96,6 +96,12 @@ public partial class TodoService
             SeriesId = series,
             Recurrence = rule.CloneWithIndex(newIndex),
         };
+        // 通知日時は「期限との差」を保って次回へ移す(通知済みの印は引き継がない)
+        if (t.NotifyAt is { } notifyUtc)
+        {
+            var notifyLocal = NotifyRules.ToLocal(notifyUtc);
+            copy.NotifyAt = NotifyRules.ToUtc(NotifyRules.ShiftWithDue(notifyLocal, due, copy.DueDate!.Value));
+        }
         foreach (var tag in t.Tags) copy.Tags.Add(tag);
         foreach (var s in t.Subtasks.OrderBy(x => x.SortOrder))
             copy.Subtasks.Add(new Subtask { Title = s.Title, Note = s.Note, IsDone = false, SortOrder = s.SortOrder });

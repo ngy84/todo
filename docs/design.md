@@ -125,36 +125,7 @@ AppSetting(key, value)
 - バイナリ(画像等)は原則コミットしない。例外: アプリのアイコン(`packaging/icons/` の元画像と `src/ToDo.App/Assets/todo-icon.ico`)。
 - バージョン: `vX.Y.Z` 表記、メジャーは指示があるまで 0(D-012)。リリース時に git タグ `vX.Y.Z` を付与し、csproj の `Version` と MSIX の `Package.appxmanifest`(`X.Y.Z.0`)を一致させる。
 
-## v0.7.5 の追加(M8)
-- Core: `TagListRules`(左ペインに出すタグの選択: 使用頻度順の上位 + 選択中、検索、全件)、`StartupViewRules`(起動時の画面の決定)。
-- Data: `TodoService.GetTagUsageAsync`(タグごとの使用件数)、`RenameTagAsync`(同名は拒否)。設定キー `SettingKeys.StartupView` / `LastView`(Settings テーブルに保存。マイグレーション不要)。
-- App: `TagVM`、`MainViewModel.TagList`(入れ替え中は `TagListUpdating`/`TagListUpdated` で View が選択状態を保つ)、`RestoreStartupViewAsync`、設定画面の「起動時に開く画面」。
-
-## v0.7.6 の追加(M8 8-3)
-- Data: `QueryTasksAsync` はグループ指定(かんばんでない)のとき、セクション順 → タスク順で返す。`GetOrCreateDefaultSectionAsync`(グループの「未分類」を取得/作成)。設定キー `SettingKeys.GroupListMode`。
-- App: `MainViewModel.CurrentGroupNode` / `IsGroupList` / `ShowGroupedList` / `GroupBySection`、`TaskGroup`(見出し付き一覧の 1 セクション)、`MainWindow.ApplyTaskListSource`(一覧の表示元を通常 / グループ化で切替)。
-
-## v0.7.7 の追加(M8 8-6)
-- Core: `Shortcuts.cs`(`ShortcutCommand` / `ShortcutScope` / `KeyChord` / `KeyNames` / `ShortcutRules`: 定義・既定・検証・保存形式)。
-- Data: 設定キー `SettingKeys.Shortcuts`。
-- App: `MainWindow.Shortcuts`(ルートの KeyDown でどこでも有効なコマンド、一覧・検索欄のコマンドは各 KeyDown で `ChordOf` と照合)、`MainViewModel.LoadShortcutsAsync/SaveShortcutsAsync`、設定画面 `SettingsDialog.BuildShortcutsEditor`(キーのボタンを押してから割り当てるキーを押す。変更はその場で保存・反映)。
-
-(v0.1.0 実装との差異メモと、v0.2.0〜v0.7.0 の追加メモは `docs/archive/design-history.md`。通常は読まない。)
-
-## v0.7.8 の追加(M8 8-5)
-- Core: `PaneLayoutRules`(ペインの幅・自動折りたたみのしきい値・表示の判定)。Data: 設定キー `SettingKeys.NavCollapsed` / `DetailOpen`。
-- App: `MainWindow.Layout`(`ApplyPaneLayout` が設定・ウィンドウ幅・選択中のタスクから列幅と表示を決める。`NavFull` / `NavRail` / `DetailScroll` / `OpenDetailButton`)、`Native/WindowMinSize.EnsureAtLeast`(起動時の最小の大きさの確保)。
-
-## v0.7.9 の追加(M9 9-1・9-2)
-- Core: `GroupBySectionRules`(「セクション別」の状態の決定・旧設定からの移行)。Data: 設定キー `SettingKeys.GroupBySection`(`GroupListMode` は旧設定として読み取りのみ)。
-- App: `MainViewModel.GroupBySection` / `ShowSectionToggle`(旧 `GroupListGrouped` と `KanbanSwimlane` を統合)、`MainWindow.xaml` の `SectionToggle`、詳細ペインの並びの変更。
-- App: `CompactTimePicker`(時・分のコンボボックスによる時刻入力。期限・通知で使用)。Core: `TimeChoices`(時・分の選択肢)。
-
-## v0.7.10 の追加(M9 9-3)
-- App: 左ペインの開閉トグルを `NavFull` / `NavRail` の先頭に、設定を最下段に配置。`SmartViewItem.Glyph`、`MainWindow.Layout.UpdateRailSelection`。Core: `PaneLayoutRules.NavRailWidth` を 56 に変更。
-
-## v0.7.11 の追加(M9 9-4)
-- App: `MainWindow.RowMenus`(行メニューの定義・右クリック/キーボード/「…」からの表示・「…」の表示制御)、行テンプレート(タスク・ツリー・タグ)に `MoreButton`(Opacity 0 → ホバー/フォーカス/選択で 1)、`TaskVM.IsFlagged`。
+v0.7.5〜v0.7.11 の追加メモは docs/archive/design-history.md(通常は読まない)。
 
 ## v0.7.12 の追加(M9 9-5)
 - Core: `PaneLayoutRules` を段階(`LayoutMode`: 広い/中/狭い)と詳細の表示(`DetailPlacement`: なし/右のペイン/全面に重ねる)の規則に作り直した(最小サイズ 360 x 480、しきい値 700・900)。

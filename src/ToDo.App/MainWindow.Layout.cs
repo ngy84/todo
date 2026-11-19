@@ -37,8 +37,8 @@ public sealed partial class MainWindow
     private void SaveLayout() => _ = VM.SaveLayoutAsync(_navCollapsed, _detailOpen);
 
     /// <summary>重ねて表示するペインの背景(不透明)。</summary>
-    private static Brush? SolidBackground() =>
-        Application.Current.Resources.TryGetValue("SolidBackgroundFillColorBaseBrush", out var brush) ? brush as Brush : null;
+    private Brush? SolidBackground() =>
+        _overlayBrush ?? (Application.Current.Resources.TryGetValue("SolidBackgroundFillColorBaseBrush", out var brush) ? brush as Brush : null);
 
     /// <summary>設定・ウィンドウ幅・選択中のタスクから、各ペインの幅と表示を決める。</summary>
     private void ApplyPaneLayout()

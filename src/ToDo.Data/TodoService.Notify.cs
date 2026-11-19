@@ -112,4 +112,10 @@ public static class SettingKeys
 
     /// <summary>詳細ペインを開いているか。既定は開く(D-022)。</summary>
     public const string DetailOpen = "detail_open";
+
+    /// <summary>テーマのモード(system / light / dark)。既定は system(D-028)。</summary>
+    public const string ThemeMode = "theme_mode";
+
+    /// <summary>配色のプリセット(white / warm / cool / mint / lavender / slate)。既定は white(D-028)。</summary>
+    public const string ThemePreset = "theme_preset";
 }

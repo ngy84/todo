@@ -56,7 +56,12 @@ public partial class App : Application
         var vm = Services.GetRequiredService<MainViewModel>();
         _resident = svc.GetBoolSettingAsync(SettingKeys.Resident, true).GetAwaiter().GetResult();
 
+        // テーマ(M12): アクセント色はコントロールが作られる前に設定する。背景・モードはウィンドウの生成後に適用する
+        var theme = vm.LoadThemeAsync().GetAwaiter().GetResult();
+        ThemeManager.ApplyAccent(theme.Preset);
+
         _window = new MainWindow(vm);
+        _window.ApplyTheme(theme.Mode, theme.Preset);
         _window.AppWindow.Closing += OnWindowClosing;
 
         // 通知: トーストの操作を受け付け、スケジューラを開始する

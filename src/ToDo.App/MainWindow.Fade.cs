@@ -1,6 +1,7 @@
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
+using ToDo.Core;
 using Windows.UI;
 
 namespace ToDo.App;
@@ -22,6 +23,12 @@ public sealed partial class MainWindow
         var dark = Root.ActualTheme == ElementTheme.Dark;
         var page = ThemeColor("ApplicationPageBackgroundThemeBrush", dark ? Color.FromArgb(255, 0x20, 0x20, 0x20) : Colors.White);
         var layer = ThemeColor("LayerFillColorDefaultBrush", dark ? Color.FromArgb(0x4C, 0x3A, 0x3A, 0x3A) : Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF));
+        // ホワイト以外のプリセットは、ウィンドウ・ペインの背景を直接設定しているので、その色(不透明)に合わせる(M12)
+        if (_theme is { } t && _themePreset != ThemePreset.White && UiColors.TryParse(t.Page, out var tp) && UiColors.TryParse(t.Layer, out var tl))
+        {
+            page = tp;
+            layer = tl;
+        }
         var hover = ThemeColor("SubtleFillColorSecondaryBrush", dark ? Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x09, 0, 0, 0));
 
         SetFade("FadeBaseBrush", Color.FromArgb(255, page.R, page.G, page.B));   // ウィンドウ背景は不透明

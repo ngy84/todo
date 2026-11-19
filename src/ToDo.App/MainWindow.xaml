@@ -151,8 +151,8 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.ColumnSpan="2" Text="{x:Bind Display, Mode=OneWay}" TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Tip, Mode=OneWay}" />
+                                <TextBlock Grid.ColumnSpan="2" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Tip, Mode=OneWay}"><Run Text="{x:Bind DotText}" Foreground="{x:Bind ColorBrush, Mode=OneWay}" /><Run Text="{x:Bind Display, Mode=OneWay}" /></TextBlock>
                                 <Grid Grid.ColumnSpan="2" HorizontalAlignment="Right" Opacity="0">
                                 <Rectangle Width="52" HorizontalAlignment="Right" IsHitTestVisible="False" Fill="{StaticResource FadeBaseBrush}" />
                                 <Rectangle Width="52" HorizontalAlignment="Right" IsHitTestVisible="False" Fill="{StaticResource FadeLayerBrush}" />

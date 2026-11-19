@@ -168,3 +168,12 @@
 - **安全面**: (1) 表計算ソフトの数式の実行(CSV インジェクション)を避けるため、書き出しで先頭が `= + @`(タブ・CR)のセルに `'` を付け、取り込みで外す(`'` に続くのがその文字のときだけ外すので、`'quoted'` のようなタイトルは変わらない)。(2) 取り込むファイルは 10 MB まで。(3) 外部へは送信しない。
 - **画面**: `MainWindow.Export.cs`。メニュー項目は `AddExportMenuItems`(グループ: CSV 取り込み・テンプレート・エクスポート・Markdown、セクション: エクスポート・Markdown)。Markdown のダイアログは、主ボタン「ファイルに保存…」・副ボタン「クリップボードにコピー」。
 - **見送り・注意**: かんばんの複数選択は未実装。CSV にはステータスの色・並び、添付、繰り返し、完了日時、作成日時は含めない(往復で失われる)。Markdown は往復しない。
+
+### D-028 テーマ(v0.11.0。M12)
+- 日付: 2026-11-19 / 状態: **実装済み**(D-024 の M12。グループの色丸は左ペインのみ)。
+- **Core(単体テスト 103 件)**: `ThemeRules`(`ThemeMode` / `ThemePreset` の設定値の変換、プリセットの色 `Resolve(preset, dark)`、アクセントの段階 `Shades`)、`ContrastRules`(WCAG のコントラスト比・混色)、`GroupColorRules`(9 色のパレットと検証)。コントラストは、6 プリセット × ライト/ダークのすべてで、本文・補助文字 ≥ 4.5(背景・ペイン・ホバー上)、アクセント ≥ 3(背景・ペイン上)、アクセント上の文字 ≥ 4.5 をテストで保証する(色を変えるときはテストが検出する)。文字色は WinUI の既定(ライト: ほぼ黒 `#1A1A1A`、ダーク: 白)を前提にし、色は上書きしない。
+- **ホバーの色はプリセットに含めない**(仕様の「背景・レイヤー・アクセント・ホバー」からの変更): 行のホバーはコントロールのテンプレートがシステムのリソース(半透明の強調)で描き、実行時には差し替えられない。プリセットが別のホバー色を持つと、D-023 の「…」のフェードの色(背景 + ホバー)と合わず、色の帯が出る(v0.7.12 で直した問題の再発)ため、システムの半透明の強調のままにし、背景だけを変える。
+- **画面**: `MainWindow.Theme.cs` の `ApplyTheme(mode, preset)`。モードは `Root.RequestedTheme`。ホワイトは元の背景(ThemeResource)を復元し、他のプリセットは `Root.Background`・`NavFull` / `NavRail` / `DetailScroll` の背景を直接設定する(レイアウトが覚えている「元の背景」とオーバーレイの背景〔`SolidBackground()`〕も合わせる)。暗いかの判定は、`Application.RequestedTheme`(システム)とモードから `ThemeRules.IsDark` で決める。`ConfigureFadeBrushes` は、ホワイト以外ではプリセットの色(不透明)を使う。
+- **アクセント色は起動時だけ**: `ThemeManager.ApplyAccent` が、`SystemAccentColor` と Light1〜3 / Dark1〜3 を `Application.Resources` に設定する(コントロールが作られる前の `App.OnLaunched` で、`MainWindow` の生成前)。ライトで使われる `SystemAccentColorDark1` にライト用の色、ダークで使われる `SystemAccentColorLight2` にダーク用の色をそのまま入れ、テストしたコントラストと一致させる。ホワイトは何も設定しない(Windows の色)。実行中の変更は反映できないため、設定画面に「次回の起動から」と案内する。
+- **グループの色**: `TodoService.SetGroupColorAsync`(`#RRGGBB` のみ。未分類は拒否)。`NavNode.Color` / `DotText` / `ColorBrush`、左ペインのテンプレートは `Run`(色丸)+ `Run`(名前)。メニュー「色を変更…」は `GridView` の 9 色。
+- **見送り**: 見出し・タスク行の所属表示の色丸、ポップアップ(ダイアログ・メニュー)への配色の適用、アクセントの実行中の変更。

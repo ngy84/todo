@@ -145,9 +145,10 @@ public partial class MainViewModel : ObservableObject
             });
         foreach (var g in groups)
         {
+            var gn = Nodes.First(n => n.Id == g.Id);
+            gn.Color = g.Color;                                  // グループの色(左ペインの色丸)
             // 未分類の内部セクションは左ペインに出さない(「未分類」グループと「未分類」セクションの混同を避ける)
             if (g.IsSystem) continue;
-            var gn = Nodes.First(n => n.Id == g.Id);
             SyncNodes(gn.Children, g.Sections.Select(s => (s.Id, s.Name)).ToList(),
                 (id, name) => new NavNode { Id = id, GroupId = g.Id, IsGroup = false, Name = name });
         }
@@ -583,6 +584,29 @@ public partial class MainViewModel : ObservableObject
         else return 0;
         await ReloadTasksAsync();
         return created.Count;
+    }
+
+    /// <summary>グループの色を変える(左ペインの色丸)。</summary>
+    public async Task SetGroupColorAsync(Guid groupId, string hex)
+    {
+        await _svc.SetGroupColorAsync(groupId, hex);
+        if (Nodes.FirstOrDefault(n => n.Id == groupId) is { } node) node.Color = GroupColorRules.Normalize(hex);
+    }
+
+    // ───────── テーマ(M12。D-028) ─────────
+
+    public async Task<(ThemeMode Mode, ThemePreset Preset)> LoadThemeAsync() =>
+        (ThemeRules.ParseMode(await _svc.GetSettingAsync(SettingKeys.ThemeMode, "")),
+         ThemeRules.ParsePreset(await _svc.GetSettingAsync(SettingKeys.ThemePreset, "")));
+
+    public async Task SaveThemeAsync(ThemeMode mode, ThemePreset preset)
+    {
+        try
+        {
+            await _svc.SetSettingAsync(SettingKeys.ThemeMode, ThemeRules.ModeToString(mode));
+            await _svc.SetSettingAsync(SettingKeys.ThemePreset, ThemeRules.PresetToString(preset));
+        }
+        catch (Exception ex) { AppLog.Error("Theme.Save", ex); }   // 保存に失敗しても表示は変えたまま続ける
     }
 
     // ───────── CSV・Markdown(M10-4・M11。D-024) ─────────

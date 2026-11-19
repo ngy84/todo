@@ -58,6 +58,7 @@ public sealed partial class MainWindow
         }
         if (n.IsGroup) menu.Items.Add(MenuItem("セクションを追加", n, AddSection_Click));
         menu.Items.Add(MenuItem("名前を変更", n, RenameNode_Click));
+        if (n.IsGroup) menu.Items.Add(MenuItem("色を変更…", n, GroupColor_Click));
         menu.Items.Add(MenuItem("上へ", n, MoveNodeUp_Click));
         menu.Items.Add(MenuItem("下へ", n, MoveNodeDown_Click));
         menu.Items.Add(new MenuFlyoutSeparator());

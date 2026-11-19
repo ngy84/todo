@@ -46,6 +46,35 @@ public static class SettingsDialog
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(startup, "起動時に開く画面");
 
+        // テーマ(M12。D-028): 選ぶとすぐに反映し、設定へ保存する。アクセント色は次回の起動から
+        var main = window as MainWindow;
+        var modeCombo = new ComboBox
+        {
+            Header = "テーマ", MinWidth = 260,
+            ItemsSource = ThemeRules.Modes.Select(ThemeRules.ModeLabel).ToList(),
+            SelectedIndex = main == null ? 0 : ThemeRules.Modes.ToList().IndexOf(main.ThemeModeValue),
+        };
+        var presetCombo = new ComboBox
+        {
+            Header = "配色", MinWidth = 260,
+            ItemsSource = ThemeRules.Presets.Select(ThemeRules.PresetLabel).ToList(),
+            SelectedIndex = main == null ? 0 : ThemeRules.Presets.ToList().IndexOf(main.ThemePresetValue),
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(modeCombo, "テーマ");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(presetCombo, "配色");
+        var themeHelp = Caption("選ぶとすぐに反映されます。アクセント色(選択やボタンの色)は、次回の起動から変わります。");
+        async void ThemeChanged()
+        {
+            if (main == null || modeCombo.SelectedIndex < 0 || presetCombo.SelectedIndex < 0) return;
+            var mode = ThemeRules.Modes[modeCombo.SelectedIndex];
+            var preset = ThemeRules.Presets[presetCombo.SelectedIndex];
+            if (mode == main.ThemeModeValue && preset == main.ThemePresetValue) return;
+            main.ApplyTheme(mode, preset);
+            await main.VM.SaveThemeAsync(mode, preset);
+        }
+        modeCombo.SelectionChanged += (_, _) => ThemeChanged();
+        presetCombo.SelectionChanged += (_, _) => ThemeChanged();
+
         var toastState = new TextBlock
         {
             Text = app.ToastAvailable
@@ -67,6 +96,10 @@ public static class SettingsDialog
         content.Children.Add(residentHelp);
         content.Children.Add(Separator());
         content.Children.Add(startup);
+        content.Children.Add(Separator());
+        content.Children.Add(modeCombo);
+        content.Children.Add(presetCombo);
+        content.Children.Add(themeHelp);
         content.Children.Add(Separator());
         content.Children.Add(toastState);
         content.Children.Add(test);

@@ -28,7 +28,16 @@ public partial class NavNode : ObservableObject
     [ObservableProperty] private string _name = "";
     [ObservableProperty] private bool _isExpanded = true;
 
+    /// <summary>グループの色(<c>#RRGGBB</c>。<c>Group.Color</c>)。セクション・未分類は使わない。</summary>
+    [ObservableProperty] private string _color = GroupColorRules.Neutral;
+
+    /// <summary>左ペインのグループ行の頭に付ける色丸(セクションと未分類〔📥 で見分ける〕には付けない)。</summary>
+    public string DotText => IsGroup && !IsInbox ? "● " : "";
+
+    public Microsoft.UI.Xaml.Media.Brush ColorBrush => UiColors.Brush(Color) ?? new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Gray);
+
     partial void OnNameChanged(string value) { OnPropertyChanged(nameof(Display)); OnPropertyChanged(nameof(Tip)); }
+    partial void OnColorChanged(string value) => OnPropertyChanged(nameof(ColorBrush));
 
     public ObservableCollection<NavNode> Children { get; } = new();
 }

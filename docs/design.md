@@ -154,3 +154,7 @@ v0.7.5〜v0.7.11 の追加メモは docs/archive/design-history.md(通常は読�
 - Core: `Csv`(解析・書き出し・文字コード判定)、`TaskCsv`(`CsvTask` / `CsvImportPreview`)、`MarkdownExporter`(`MdGroup` / `MdSection` / `MdTask` / `MarkdownOptions`)。
 - Data: `TodoService.Export.cs`(`GetCsvTasksAsync` / `GetMarkdownGroupAsync` / `ImportCsvAsync`)。
 - App: `MainWindow.Export.cs`(メニュー項目・ファイル選択・プレビューと確認ダイアログ・クリップボード)、`MainViewModel.ImportCsvAsync` ほか。
+
+## v0.11.0 の追加(M12 テーマ。D-028)
+- Core: `ThemeRules`(`ThemeMode` / `ThemePreset` / `ThemeColors` / `Resolve` / `Shades`)、`ContrastRules`、`GroupColorRules`。Data: `SettingKeys.ThemeMode` / `ThemePreset`、`TodoService.SetGroupColorAsync`。
+- App: `MainWindow.Theme.cs`(`ApplyTheme`・グループの色の選択)、`ThemeManager`(起動時のアクセント色)、設定画面の「テーマ」「配色」、`NavNode.Color` / `DotText` / `ColorBrush`。

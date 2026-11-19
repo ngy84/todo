@@ -53,6 +53,18 @@ public partial class TodoService
         return await GetTaskAsync(task.Id) ?? task;
     }
 
+    /// <summary>グループの色(左ペインの色丸に使う)を変える。<c>#RRGGBB</c> 以外は拒否。未分類(システムグループ)は中立色に固定。</summary>
+    public async Task SetGroupColorAsync(Guid groupId, string hex)
+    {
+        if (!GroupColorRules.IsValid(hex)) throw new TodoRuleException("色は #RRGGBB の形式で指定してください。");
+        await using var db = await _factory.CreateDbContextAsync();
+        var g = await db.Groups.FindAsync(groupId) ?? throw NotFound("グループ");
+        if (g.IsSystem) throw new TodoRuleException("「未分類」の色は変更できません。");
+        g.Color = GroupColorRules.Normalize(hex);
+        g.UpdatedAt = _now();
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>「今日のタスク」に設定する / 外す。設定する日は今日(ローカル)。すでに設定済みなら設定日は変えない。</summary>
     public async Task SetTaskTodayAsync(Guid taskId, bool on)
     {

@@ -46,3 +46,9 @@ Windows ネイティブのタスク管理アプリ(WinUI 3 / C# / .NET 8 / SQLit
   - 環境変数 `TODO_DATA_DIR` でデータ保存先を変更できる(検証時は一時フォルダを指定し、本番データを触らない)。
 - マイグレーション追加: `dotnet tool restore` → `dotnet ef migrations add <名前> -p src/ToDo.Data -o Migrations`
 - 変更履歴は `CHANGELOG.md` に追記する。
+
+## 画面操作テスト
+
+- 画面操作テスト(UI Automation、マウス/キー操作の自動化、実アプリの起動操作)は、**ユーザーが指示したときにのみ実行する**。
+- 既定の確認は `dotnet build` / `dotnet test` まで。UI の確認が必要なときは実行せず、実行してよいか提案する。
+- `docs/verification.md` の手動項目は、指示があるまで「未」のままでよい。

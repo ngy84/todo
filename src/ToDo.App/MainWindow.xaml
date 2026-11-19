@@ -7,7 +7,7 @@
     xmlns:local="using:ToDo.App"
     Title="ToDo">
 
-    <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid x:Name="Root">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="260" />
             <ColumnDefinition Width="*" MinWidth="320" />

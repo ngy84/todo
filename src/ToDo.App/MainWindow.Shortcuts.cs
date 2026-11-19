@@ -36,15 +36,29 @@ public sealed partial class MainWindow
         };
     }
 
-    private void AddShortcut(VirtualKey key, Func<Task> action)
+    // Ctrl+キーのショートカット。KeyboardAccelerator を使うと「Ctrl+V」などのツールヒントがマウス付近に出るため、
+    // ルートの KeyDown(処理済みのキーも受け取る)で扱う。戻り値は「処理した(既定の動作を止める)か」。
+    private readonly Dictionary<VirtualKey, Func<bool>> _ctrlShortcuts = new();
+
+    private void AddShortcut(VirtualKey key, Func<Task> action) =>
+        AddCtrlShortcut(key, () => { _ = action(); return true; });
+
+    private void AddCtrlShortcut(VirtualKey key, Func<bool> handler)
     {
-        var accelerator = new KeyboardAccelerator { Key = key, Modifiers = VirtualKeyModifiers.Control };
-        accelerator.Invoked += async (_, args) =>
-        {
-            args.Handled = true;
-            await action();
-        };
-        Root.KeyboardAccelerators.Add(accelerator);
+        if (_ctrlShortcuts.Count == 0)
+            Root.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(Root_ShortcutKeyDown), true);
+        _ctrlShortcuts[key] = handler;
+    }
+
+    private void Root_ShortcutKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (!_ctrlShortcuts.TryGetValue(e.Key, out var handler)) return;
+        var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
+            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        var alt = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu)
+            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        if (!ctrl || alt) return;
+        if (handler()) e.Handled = true;
     }
 
     /// <summary>タスク一覧にフォーカスがあるとき: Delete で削除(確認あり)、Space で完了/未完了の切替。</summary>

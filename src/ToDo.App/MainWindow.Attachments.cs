@@ -19,24 +19,18 @@ public sealed partial class MainWindow
     /// <summary>テキスト入力欄以外にフォーカスがあるときの Ctrl+V を、添付の貼り付けとして扱う。</summary>
     private void RegisterPasteAccelerator()
     {
-        var accelerator = new KeyboardAccelerator
-        {
-            Key = Windows.System.VirtualKey.V,
-            Modifiers = Windows.System.VirtualKeyModifiers.Control,
-        };
-        accelerator.Invoked += async (_, args) =>
+        AddCtrlShortcut(Windows.System.VirtualKey.V, () =>
         {
             // 入力欄の通常の貼り付けは邪魔しない
             var focused = FocusManager.GetFocusedElement(Root.XamlRoot);
-            if (focused is TextBox or PasswordBox or RichEditBox or NumberBox or AutoSuggestBox) return;
-            if (VM.CurrentTask == null) return;
+            if (focused is TextBox or PasswordBox or RichEditBox or NumberBox or AutoSuggestBox) return false;
+            if (VM.CurrentTask == null) return false;
 
             var view = Clipboard.GetContent();
-            if (!HasAttachableContent(view)) return;
-            args.Handled = true;
-            await Safe(() => AddFromDataPackageAsync(view, fromClipboard: true));
-        };
-        Root.KeyboardAccelerators.Add(accelerator);
+            if (!HasAttachableContent(view)) return false;
+            _ = Safe(() => AddFromDataPackageAsync(view, fromClipboard: true));
+            return true;
+        });
     }
 
     private static bool HasAttachableContent(DataPackageView view) =>

@@ -69,6 +69,12 @@ public class TaskItem
 
     public List<Subtask> Subtasks { get; set; } = new();
     public List<Tag> Tags { get; set; } = new();
+
+    /// <summary>繰り返し設定(なければ null)。期限が必須(仕様 4.4)。</summary>
+    public Recurrence? Recurrence { get; set; }
+
+    /// <summary>繰り返しで生成されたタスク群を束ねる ID(最初の生成時に付与)。</summary>
+    public Guid? SeriesId { get; set; }
 }
 
 /// <summary>サブタスク。タイトル・完了状態・メモのみ(D-003)。</summary>

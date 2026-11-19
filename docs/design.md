@@ -147,3 +147,10 @@ AppSetting(key, value)
   - `KanbanCard`(UserControl): `TaskVM` にバインド。フラグ操作・選択・右クリックメニュー。
   - `StatusEditor`: ステータス管理ダイアログ。操作ごとに即反映し、ルール違反はダイアログ内にエラー表示。
   - `MainViewModel`: `IsKanban` / `KanbanSwimlane` / `ShowKanban`(グループ文脈のときのみ有効)。`TasksReloaded` でボードを再構築。かんばん表示中の更新は一覧全体を再読込する(列の移動が起こりうるため)。
+
+## 11. v0.4.0 の追加(繰り返しタスク)
+
+- スキーマ: `Recurrence(Id, TaskId UNIQUE FK CASCADE, Pattern, Interval, WeekdayMask, MonthlyMode, MonthDay, NthWeek, NthWeekday, EndType, EndCount, EndUntil, Basis, Index)` と `Task.SeriesId`(マイグレーション `AddRecurrence`)。タスク削除で設定も削除される。
+- Core(外部依存なし): `Recurrence`(設定と検証、複製)、`RecurrenceCalculator`(`Next` = 基準日の次の該当日、`NextForCompletion` = 完了時の次回期限(繰り上げ・基準切替)、`IsFinished` = 終了判定)、`RecurrenceDescriber`(「毎週 月・水」などの説明文)。
+- Data: `TodoService.SetRecurrenceAsync` / `HasSuccessorAsync` / `GenerateNextOccurrenceAsync`。完了種別への遷移を検出する 3 経路(`SetKindAsync`、`SetTaskStatusAsync`、`MoveTaskInKanbanAsync`)から、同一トランザクション内で次回タスクを追加する。次回タスクはタイトル・説明・フラグ・タグ・サブタスク(未完了)・設定を引き継ぎ、セクション末尾と「未着手」列の末尾に付く。
+- App: `RecurrenceEditor`(設定ダイアログ。入力のたびに説明文と「期限の次は…」を更新)。詳細ペインに「繰り返し」欄。一覧・カードは期限の前に「↻」を表示。繰り返しタスクの更新は一覧全体を再読込する(完了で行が増えるため)。

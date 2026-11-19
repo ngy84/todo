@@ -203,6 +203,17 @@
                 </StackPanel>
 
                 <StackPanel Spacing="6">
+                    <TextBlock Text="繰り返し" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock x:Name="RecurrenceSummary" Text="なし" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="RecurrenceEditButton" Content="設定…" Click="RecurrenceEdit_Click"
+                                AutomationProperties.Name="繰り返しを設定" />
+                        <Button x:Name="RecurrenceClearButton" Content="解除" Click="RecurrenceClear_Click"
+                                AutomationProperties.Name="繰り返しを解除" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Spacing="6">
                     <TextBlock Text="タグ" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <ItemsControl ItemsSource="{x:Bind VM.TaskTags}">
                         <ItemsControl.ItemTemplate>

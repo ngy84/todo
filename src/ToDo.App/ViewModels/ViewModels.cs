@@ -88,6 +88,10 @@ public partial class TaskVM : ObservableObject
     [ObservableProperty] private bool _showDue;
     [ObservableProperty] private bool _showOverdue;
 
+    /// <summary>繰り返しタスクか(一覧・カードに「↻」を表示)。</summary>
+    [ObservableProperty] private bool _hasRecurrence;
+    [ObservableProperty] private string _recurrenceText = "";
+
     [ObservableProperty] private string _tagsText = "";
     [ObservableProperty] private bool _hasTags;
 
@@ -116,10 +120,14 @@ public partial class TaskVM : ObservableObject
         FlagGlyph = t.Flag ? "⚑" : "⚐";
         FlagOpacity = t.Flag ? 1.0 : 0.35;
 
-        DueText = FormatDue(t.DueDate, t.DueHasTime);
+        // 繰り返しタスクは期限の前に「↻」を付ける(詳細は詳細ペインに表示)
+        DueText = (t.Recurrence != null ? "↻ " : "") + FormatDue(t.DueDate, t.DueHasTime);
         var overdue = DueRules.IsOverdue(t.DueDate, t.DueHasTime, DateTime.Now, IsDone);
         ShowOverdue = overdue;
         ShowDue = t.DueDate != null && !overdue;
+
+        HasRecurrence = t.Recurrence != null;
+        RecurrenceText = t.Recurrence is { } rec ? RecurrenceDescriber.Describe(rec) : "";
 
         var tags = t.Tags.OrderBy(g => g.Name).Select(g => "#" + g.Name).ToList();
         TagsText = string.Join(" ", tags);

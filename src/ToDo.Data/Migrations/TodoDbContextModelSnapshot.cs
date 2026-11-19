@@ -60,6 +60,59 @@ namespace ToDo.Data.Migrations
                     b.ToTable("Groups");
                 });
 
+            modelBuilder.Entity("ToDo.Core.Models.Recurrence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Basis")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("EndCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("EndType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("EndUntil")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Index")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Interval")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MonthDay")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MonthlyMode")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("NthWeek")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("NthWeekday")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Pattern")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("WeekdayMask")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaskId")
+                        .IsUnique();
+
+                    b.ToTable("Recurrences");
+                });
+
             modelBuilder.Entity("ToDo.Core.Models.Section", b =>
                 {
                     b.Property<Guid>("Id")
@@ -197,6 +250,9 @@ namespace ToDo.Data.Migrations
                     b.Property<Guid>("SectionId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("SeriesId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER");
 
@@ -213,6 +269,8 @@ namespace ToDo.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DueDate");
+
+                    b.HasIndex("SeriesId");
 
                     b.HasIndex("StatusId");
 
@@ -234,6 +292,17 @@ namespace ToDo.Data.Migrations
                         .HasForeignKey("TasksId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ToDo.Core.Models.Recurrence", b =>
+                {
+                    b.HasOne("ToDo.Core.Models.TaskItem", "Task")
+                        .WithOne("Recurrence")
+                        .HasForeignKey("ToDo.Core.Models.Recurrence", "TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Task");
                 });
 
             modelBuilder.Entity("ToDo.Core.Models.Section", b =>
@@ -302,6 +371,8 @@ namespace ToDo.Data.Migrations
 
             modelBuilder.Entity("ToDo.Core.Models.TaskItem", b =>
                 {
+                    b.Navigation("Recurrence");
+
                     b.Navigation("Subtasks");
                 });
 #pragma warning restore 612, 618

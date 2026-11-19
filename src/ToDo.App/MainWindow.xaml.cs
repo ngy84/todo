@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using ToDo.App.ViewModels;
+using ToDo.Core;
 using ToDo.Core.Models;
 using ToDo.Data;
 using Windows.System;
@@ -31,10 +32,10 @@ public sealed partial class MainWindow : Window
     // ───────── 共通ヘルパー ─────────
 
     /// <summary>業務ルール違反はダイアログで通知する。</summary>
-    private async Task Safe(Func<Task> action)
+    private async Task<bool> Safe(Func<Task> action)
     {
-        try { await action(); }
-        catch (TodoRuleException ex) { await ShowMessageAsync(ex.Message); }
+        try { await action(); return true; }
+        catch (TodoRuleException ex) { await ShowMessageAsync(ex.Message); return false; }
     }
 
     private async Task ShowMessageAsync(string message)
@@ -131,6 +132,8 @@ public sealed partial class MainWindow : Window
             DescBox.Text = t.Description;
             StatusCombo.SelectedItem = VM.GroupStatuses.FirstOrDefault(s => s.Id == t.StatusId);
             FlagToggle.IsChecked = t.Flag;
+            RecurrenceSummary.Text = t.Recurrence is { } rec ? RecurrenceDescriber.Describe(rec) : "なし";
+            RecurrenceClearButton.IsEnabled = t.Recurrence != null;
 
             if (t.DueDate is { } due)
             {
@@ -272,8 +275,13 @@ public sealed partial class MainWindow : Window
 
     private async void TaskCheck_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is CheckBox { Tag: TaskVM t } cb)
-            await Safe(() => VM.SetDoneAsync(t, cb.IsChecked == true));
+        if (sender is not CheckBox { Tag: TaskVM t } cb) return;
+        var hadSuccessor = false;
+        var ok = await Safe(async () => hadSuccessor = await VM.SetDoneAsync(t, cb.IsChecked == true));
+        // 一覧へ戻す(再読込)ため、失敗時もチェック状態を実際の状態に合わせる
+        if (!ok) await Safe(() => VM.ReloadTasksAsync());
+        else if (hadSuccessor)
+            await ShowMessageAsync("このタスクの次回分は既に作成されています。次回タスクは自動では削除されないため、重複する場合は手動で削除してください。");
     }
 
     private async void DeleteTask_Click(object sender, RoutedEventArgs e)
@@ -407,7 +415,8 @@ public sealed partial class MainWindow : Window
         if (_loadingDetail || VM.CurrentTask == null) return;
         DateTime? date = DuePicker.Date is { } d ? d.Date : null;
         TimeSpan? time = DueTimeCheck.IsChecked == true && date != null ? DueTimePicker.Time : null;
-        await Safe(() => VM.SetDueAsync(date, time));
+        if (!await Safe(() => VM.SetDueAsync(date, time)))
+            await VM.LoadDetailAsync(VM.CurrentTask.Id);   // 拒否された変更を画面から取り消す
     }
 
     private async void DuePicker_DateChanged(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
@@ -429,7 +438,8 @@ public sealed partial class MainWindow : Window
     private async void DueClear_Click(object sender, RoutedEventArgs e)
     {
         if (VM.CurrentTask == null) return;
-        await Safe(() => VM.SetDueAsync(null, null));
+        if (!await Safe(() => VM.SetDueAsync(null, null)))
+            await VM.LoadDetailAsync(VM.CurrentTask.Id);
     }
 
     private void TagBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
@@ -454,5 +464,36 @@ public sealed partial class MainWindow : Window
     private async void TagRemove_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: Tag tag }) await Safe(() => VM.RemoveTagAsync(tag));
+    }
+
+    // ───────── 詳細: 繰り返し ─────────
+
+    private async void RecurrenceEdit_Click(object sender, RoutedEventArgs e)
+    {
+        var task = VM.CurrentTask;
+        if (task == null) return;
+        if (task.DueDate is not { } due)
+        {
+            await ShowMessageAsync("繰り返しには期限が必要です。先に期限を設定してください。");
+            return;
+        }
+
+        var result = await RecurrenceEditor.ShowAsync(Root.XamlRoot, task.Recurrence, due);
+        switch (result.Outcome)
+        {
+            case RecurrenceEditor.Outcome.Save:
+                await Safe(() => VM.SetRecurrenceAsync(result.Rule));
+                break;
+            case RecurrenceEditor.Outcome.Remove:
+                await Safe(() => VM.SetRecurrenceAsync(null));
+                break;
+        }
+    }
+
+    private async void RecurrenceClear_Click(object sender, RoutedEventArgs e)
+    {
+        if (VM.CurrentTask?.Recurrence == null) return;
+        if (await ConfirmAsync("繰り返しを解除します。以後、完了しても次回のタスクは作成されません。", "解除"))
+            await Safe(() => VM.SetRecurrenceAsync(null));
     }
 }

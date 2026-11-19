@@ -22,7 +22,9 @@ public partial class TodoService
     public async Task SetDueAsync(Guid taskId, DateTime? due, bool hasTime)
     {
         await using var db = await _factory.CreateDbContextAsync();
-        var t = await db.Tasks.FindAsync(taskId) ?? throw NotFound("タスク");
+        var t = await db.Tasks.Include(x => x.Recurrence).FirstOrDefaultAsync(x => x.Id == taskId) ?? throw NotFound("タスク");
+        if (due == null && t.Recurrence != null)
+            throw new TodoRuleException("繰り返しタスクの期限は解除できません。先に繰り返しを解除してください。");
         if (due is { } d)
         {
             t.DueDate = DateTime.SpecifyKind(hasTime ? new DateTime(d.Year, d.Month, d.Day, d.Hour, d.Minute, 0) : d.Date, DateTimeKind.Unspecified);
@@ -120,7 +122,7 @@ public partial class TodoService
     {
         await using var db = await _factory.CreateDbContextAsync();
         var tasks = await ApplyFilter(db.Tasks.AsNoTracking(), filter)
-            .Include(t => t.Status).Include(t => t.Subtasks).Include(t => t.Tags)
+            .Include(t => t.Status).Include(t => t.Subtasks).Include(t => t.Tags).Include(t => t.Recurrence)
             .Include(t => t.Section!).ThenInclude(s => s.Group)
             .ToListAsync();
         foreach (var t in tasks) t.Subtasks = t.Subtasks.OrderBy(s => s.SortOrder).ToList();

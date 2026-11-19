@@ -18,7 +18,7 @@ public partial class TodoService
     public async Task MoveTaskInKanbanAsync(Guid taskId, Guid statusId, Guid? beforeTaskId)
     {
         await using var db = await _factory.CreateDbContextAsync();
-        var t = await db.Tasks.Include(x => x.Section).FirstOrDefaultAsync(x => x.Id == taskId) ?? throw NotFound("タスク");
+        var t = await db.Tasks.Include(x => x.Section).Include(x => x.Status).Include(x => x.Recurrence).FirstOrDefaultAsync(x => x.Id == taskId) ?? throw NotFound("タスク");
         var st = await db.Statuses.FindAsync(statusId) ?? throw NotFound("ステータス");
         if (st.GroupId != t.Section!.GroupId) throw new TodoRuleException("別グループのステータスへは移動できません。");
 
@@ -29,12 +29,16 @@ public partial class TodoService
                 .Where(x => x.StatusId == statusId && x.Id != taskId).ToListAsync())
             .OrderBy(x => x.KanbanOrder).ThenBy(x => x.Section!.SortOrder).ThenBy(x => x.SortOrder).ToList();
 
+        var wasDone = t.Status!.Kind == StatusKind.Done;
         if (t.StatusId != statusId) ApplyStatus(t, st);
         else t.UpdatedAt = _now();
 
         var index = beforeTaskId is { } before ? column.FindIndex(x => x.Id == before) : -1;
         column.Insert(index < 0 ? column.Count : index, t);
         for (var i = 0; i < column.Count; i++) column[i].KanbanOrder = i;
+
+        // 完了列へ移した場合も、繰り返しタスクなら次回分を生成する
+        if (!wasDone && st.Kind == StatusKind.Done) await GenerateNextOccurrenceAsync(db, t);
 
         await db.SaveChangesAsync();
         await tx.CommitAsync();

@@ -13,6 +13,7 @@ public class TodoDbContext : DbContext
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
     public DbSet<Subtask> Subtasks => Set<Subtask>();
     public DbSet<Tag> Tags => Set<Tag>();
+    public DbSet<Recurrence> Recurrences => Set<Recurrence>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -43,6 +44,8 @@ public class TodoDbContext : DbContext
             e.HasIndex(x => new { x.SectionId, x.SortOrder });
             e.HasIndex(x => x.StatusId);
             e.HasIndex(x => x.DueDate);
+            e.HasIndex(x => x.SeriesId);
+            e.HasOne(x => x.Recurrence).WithOne(x => x.Task).HasForeignKey<Recurrence>(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Tags).WithMany(x => x.Tasks).UsingEntity("TaskTag");
             // 同一ステートメント内のカスケード削除と両立させるため NO ACTION(遅延チェック)。
             e.HasOne(x => x.Status).WithMany().HasForeignKey(x => x.StatusId).OnDelete(DeleteBehavior.NoAction);

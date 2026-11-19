@@ -205,7 +205,7 @@ public partial class TodoService
     {
         await using var db = await _factory.CreateDbContextAsync();
         var tasks = await db.Tasks.AsNoTracking()
-            .Include(t => t.Status).Include(t => t.Subtasks).Include(t => t.Tags)
+            .Include(t => t.Status).Include(t => t.Subtasks).Include(t => t.Tags).Include(t => t.Recurrence)
             .Where(t => t.SectionId == sectionId).ToListAsync();
         foreach (var t in tasks) t.Subtasks = t.Subtasks.OrderBy(s => s.SortOrder).ToList();
         return tasks.OrderBy(t => t.SortOrder).ToList();
@@ -214,7 +214,7 @@ public partial class TodoService
     public async Task<TaskItem?> GetTaskAsync(Guid id)
     {
         await using var db = await _factory.CreateDbContextAsync();
-        var t = await db.Tasks.AsNoTracking().Include(x => x.Status).Include(x => x.Subtasks).Include(x => x.Tags).Include(x => x.Section)
+        var t = await db.Tasks.AsNoTracking().Include(x => x.Status).Include(x => x.Subtasks).Include(x => x.Tags).Include(x => x.Recurrence).Include(x => x.Section)
             .FirstOrDefaultAsync(x => x.Id == id);
         if (t != null) t.Subtasks = t.Subtasks.OrderBy(s => s.SortOrder).ToList();
         return t;
@@ -255,11 +255,13 @@ public partial class TodoService
     public async Task SetTaskStatusAsync(Guid taskId, Guid statusId)
     {
         await using var db = await _factory.CreateDbContextAsync();
-        var t = await db.Tasks.Include(x => x.Section).FirstOrDefaultAsync(x => x.Id == taskId) ?? throw NotFound("タスク");
+        var t = await db.Tasks.Include(x => x.Section).Include(x => x.Status).Include(x => x.Recurrence).FirstOrDefaultAsync(x => x.Id == taskId) ?? throw NotFound("タスク");
         var st = await db.Statuses.FindAsync(statusId) ?? throw NotFound("ステータス");
         if (st.GroupId != t.Section!.GroupId) throw new TodoRuleException("別グループのステータスは設定できません。");
         if (t.StatusId != st.Id) t.KanbanOrder = await NextKanbanOrder(db, st.Id);
+        var wasDone = t.Status!.Kind == StatusKind.Done;
         ApplyStatus(t, st);
+        if (!wasDone && st.Kind == StatusKind.Done) await GenerateNextOccurrenceAsync(db, t);
         await db.SaveChangesAsync();
     }
 
@@ -272,11 +274,13 @@ public partial class TodoService
     private async Task SetKindAsync(Guid taskId, StatusKind kind)
     {
         await using var db = await _factory.CreateDbContextAsync();
-        var t = await db.Tasks.Include(x => x.Section).FirstOrDefaultAsync(x => x.Id == taskId) ?? throw NotFound("タスク");
+        var t = await db.Tasks.Include(x => x.Section).Include(x => x.Status).Include(x => x.Recurrence).FirstOrDefaultAsync(x => x.Id == taskId) ?? throw NotFound("タスク");
         var statuses = await db.Statuses.Where(s => s.GroupId == t.Section!.GroupId).ToListAsync();
         var st = StatusRules.FirstOfKind(statuses, kind) ?? throw new TodoRuleException("対応するステータスがありません。");
         if (t.StatusId != st.Id) t.KanbanOrder = await NextKanbanOrder(db, st.Id);
+        var wasDone = t.Status!.Kind == StatusKind.Done;
         ApplyStatus(t, st);
+        if (!wasDone && st.Kind == StatusKind.Done) await GenerateNextOccurrenceAsync(db, t);
         await db.SaveChangesAsync();
     }
 

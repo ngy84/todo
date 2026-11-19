@@ -343,11 +343,30 @@ public partial class MainViewModel : ObservableObject
         SelectedTask = Tasks.FirstOrDefault(x => x.Id == t.Id);
     }
 
-    public async Task SetDoneAsync(TaskVM vm, bool done)
+    /// <summary>
+    /// 完了/未完了を切り替える。繰り返しタスクを未完了へ戻す場合、生成済みの次回タスクが既にあれば true を返す
+    /// (次回タスクは自動では削除しないため、View 側で注意を表示する)。
+    /// </summary>
+    public async Task<bool> SetDoneAsync(TaskVM vm, bool done)
     {
+        var hadSuccessor = false;
         if (done) await _svc.CompleteTaskAsync(vm.Id);
-        else await _svc.ReopenTaskAsync(vm.Id);
+        else
+        {
+            hadSuccessor = await _svc.HasSuccessorAsync(vm.Id);
+            await _svc.ReopenTaskAsync(vm.Id);
+        }
         await RefreshTaskAsync(vm.Id);
+        return hadSuccessor;
+    }
+
+    /// <summary>繰り返しを設定する(null で解除)。詳細ペインと一覧を更新する。</summary>
+    public async Task SetRecurrenceAsync(Recurrence? rule)
+    {
+        if (CurrentTask == null) return;
+        var id = CurrentTask.Id;
+        await _svc.SetRecurrenceAsync(id, rule);
+        await RefreshTaskAsync(id);
     }
 
     public async Task ToggleFlagAsync(TaskVM vm)
@@ -469,7 +488,9 @@ public partial class MainViewModel : ObservableObject
     /// <summary>1 件の変更を一覧へ反映する。ビュー/絞り込み中は所属が変わりうるため全体を再読込する。</summary>
     private async Task RefreshTaskAsync(Guid taskId, bool reloadDetail = true)
     {
-        if (HideDone || SelectedView != null || HasFilter || ShowKanban)
+        // 繰り返しタスクは完了時に次回タスクが増えるため、一覧全体を読み直す
+        var recurring = Tasks.FirstOrDefault(t => t.Id == taskId)?.HasRecurrence == true;
+        if (HideDone || SelectedView != null || HasFilter || ShowKanban || recurring)
         {
             await ReloadTasksAsync();
             if (reloadDetail && SelectedTask?.Id == taskId) await LoadDetailAsync(taskId);

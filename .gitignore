@@ -1,0 +1,28 @@
+## .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userprefs
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+ARM64/
+AppPackages/
+BundleArtifacts/
+*.msix
+*.msixbundle
+*.appx
+*.pfx
+*.snk
+TestResults/
+*.log
+.idea/
+
+## Local data
+*.db
+*.db-shm
+*.db-wal
+.claude/settings.local.json

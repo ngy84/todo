@@ -1,0 +1,39 @@
+# CLAUDE.md
+
+Windows ネイティブのタスク管理アプリ(WinUI 3 / C# / .NET 8 / SQLite)。現在は仕様・設計フェーズで、コードは未作成。
+
+## ドキュメント(正とする情報源)
+
+| ファイル | 内容 |
+|---|---|
+| `docs/spec.md` | 機能仕様 |
+| `docs/design.md` | 設計(構成、DB スキーマ、各機能の実装方針) |
+| `docs/decisions.md` | 設計判断記録(D-xxx)と未決事項 |
+| `docs/tasks.md` | タスク管理(マイルストーン M0〜M7) |
+| `docs/verification.md` | 検証項目(V-xxx)と検証状況 |
+
+## 作業ルール
+
+- 仕様を変更したら `docs/spec.md` を更新し、判断が伴う場合は `docs/decisions.md` に D-xxx として記録する。設計に影響する場合は `docs/design.md` も更新する。
+- 作業の開始・完了時に `docs/tasks.md` のチェックを更新する。
+- 機能を実装・修正したら、対応する `docs/verification.md` の項目を実施し、状態・日付・備考を記入する。検証項目が不足していれば追加する。
+- 仕様の ★ は未確定の既定値。確定したら ★ を外し、`decisions.md` を「確定」に更新する。
+- ドキュメントとコードが食い違ったらドキュメントを先に直す(または理由を `decisions.md` に残す)。
+
+## 開発方針
+
+- 構成: `src/ToDo.Core`(ドメイン、外部依存なし)/ `src/ToDo.Data`(EF Core + SQLite)/ `src/ToDo.App`(WinUI 3)、テストは `tests/`。依存方向は App → Data → Core。
+- MVVM(CommunityToolkit.Mvvm)。ビジネスロジックは Core に置き、単体テストを書く(特に繰り返しの日付計算、ステータス制約)。
+- 日時は UTC 保存、表示はローカルタイム。UI 文字列は日本語、リソース化する。
+- ログにタスクのタイトル等の個人データを出さない。外部への送信はしない。
+
+## バージョン
+
+- 表記は `vX.Y.Z`(例: `v0.1.0`)。**ユーザーが指示するまでメジャー(X)は 0 のまま**。1 以上に上げない。
+- 機能追加は Y、修正は Z を上げる。git タグ・アプリ表示・MSIX(`X.Y.Z.0`)のバージョンを一致させる。(D-012)
+
+## git
+
+- ブランチ: `main` + `feature/<名前>`。コミットは Conventional Commits(`feat:` `fix:` `docs:` `refactor:` `test:` `chore:`)。
+- コミット・push はユーザーの指示があったときだけ行う。
+- bin/obj、DB ファイル、バイナリはコミットしない。

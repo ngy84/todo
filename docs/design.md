@@ -1,0 +1,126 @@
+# 設計書 (design.md)
+
+仕様は `spec.md`。本書は実装方針(まだコードは存在しない)。
+
+## 1. 技術構成
+
+| 項目 | 選定 |
+|---|---|
+| UI | WinUI 3 (Windows App SDK) |
+| 言語/ランタイム | C# / .NET 8 |
+| パターン | MVVM (CommunityToolkit.Mvvm)、DI (Microsoft.Extensions.DependencyInjection) |
+| DB | SQLite + EF Core (Migrations) |
+| 通知 | `AppNotificationManager` (Windows App SDK) |
+| 配布 | MSIX(パッケージ ID によりトースト・StartupTask が安定) |
+| テスト | xUnit(Core/Data 層)、手動+UI 自動化は `verification.md` |
+
+## 2. ソリューション構成
+
+```
+ToDo.sln
+├─ src/
+│  ├─ ToDo.Core/        ドメインモデル、ビジネスロジック(UI/OS 非依存)
+│  ├─ ToDo.Data/        EF Core DbContext、リポジトリ、Migrations、添付ファイルストア
+│  ├─ ToDo.App/         WinUI 3 (View, ViewModel, トレイ、通知、起動処理)
+│  └─ (将来) ToDo.Notifications/ 通知スケジューラを分離する場合
+├─ tests/
+│  ├─ ToDo.Core.Tests/
+│  └─ ToDo.Data.Tests/
+└─ docs/
+```
+
+依存方向: App → Data → Core、App → Core。Core は外部依存を持たない。
+
+## 3. ドメインモデル / DB スキーマ
+
+```
+Group(id, name, color, sort_order, created_at, updated_at)
+Section(id, group_id FK, name, sort_order)
+Status(id, group_id FK, name, color, kind[NotStarted|InProgress|Done], sort_order)
+Task(id, section_id FK, status_id FK, title, description,
+     flag, due_date, due_has_time, notify_at, notified_at,
+     recurrence_id FK null, series_id null,
+     sort_order, kanban_order, created_at, updated_at, completed_at)
+Subtask(id, task_id FK, title, is_done, note, sort_order)
+Tag(id, name UNIQUE, color)
+TaskTag(task_id, tag_id)  PK(task_id, tag_id)
+Attachment(id, task_id FK, file_name, stored_path, mime_type, size, is_image, created_at)
+Recurrence(id, pattern[Daily|Weekly|Monthly|Yearly|Weekdays], interval,
+           by_weekdays, by_month_day, by_nth_weekday,
+           end_type[None|Count|Until], end_count, end_until,
+           basis[DueDate|CompletionDate], generated_count)
+AppSetting(key, value)
+```
+
+- 主キー GUID、日時は UTC。`due_has_time=false` の期限は日付のみ(ローカル日付の終わりまで有効)。
+- `series_id`: 繰り返しで生成されたタスク群を束ねる ID(履歴表示・「以降すべて変更」に使用)。
+- `notified_at`: 発火済み判定(見逃し通知・二重通知防止)。
+- 外部キーは `ON DELETE CASCADE`(Group→Section→Task→Subtask/Attachment/TaskTag)。Status 削除は移行先指定後に実施(アプリ層で制御)。
+- インデックス: Task(section_id, sort_order)、Task(status_id)、Task(due_date)、Task(notify_at) where notified_at is null、Tag(name)。
+- 検索は初期版は `LIKE`。性能不足なら FTS5 を検討(D-0xx として別途記録)。
+
+## 4. 主要コンポーネント
+
+### 4.1 ステータス管理 (Core: `StatusService`)
+- 既定 3 ステータスのシード、追加/削除/並べ替え、種別制約の検証(完了・未着手が各 1 以上)。
+- グループ間移動時の種別マッピング。
+- 「完了にする」= 該当グループの種別 Done の先頭へ。
+
+### 4.2 繰り返し (Core: `RecurrenceCalculator`, `TaskCompletionService`)
+- `RecurrenceCalculator.NextDue(recurrence, baseDate, completedDate)` は純関数。単体テストで網羅(月末、うるう年、第 N 曜日、DST は日付基準のため影響小)。
+- `TaskCompletionService.Complete(task)`:
+  1. トランザクション開始。
+  2. status を Done に、`completed_at` を設定。
+  3. recurrence があり終了条件未達なら、次回タスクを生成(`series_id` 引き継ぎ、サブタスクは未完了でコピー、notify_at は期限との差を保持)。
+  4. 予約済み通知を取り消し、新タスクの通知を予約。
+  5. コミット。
+- 完了日が次回期限を超えている場合は、完了日以降の最初の該当日まで繰り上げ。
+
+### 4.3 通知 (App: `NotificationScheduler`)
+- 方式: アプリ内スケジューラ(常駐前提)。直近の `notify_at`(未発火)を DB から取得し、`PeriodicTimer`/単発タイマーで次の発火時刻まで待機 → `AppNotificationManager.Show()`。
+  - 理由: ScheduledToast より、スヌーズ・取消・再予約・DB との一貫性を制御しやすい。(D-009)
+- DB 変更(通知日時の追加/変更/削除、完了、削除)時にスケジューラへ再計算を通知。
+- 起動時: `notify_at <= now かつ notified_at is null` を「見逃し通知」として一括表示(多数の場合は 1 件の要約トーストにまとめる)。
+- システム時刻変更・スリープ復帰を検知(`SystemEvents.PowerModeChanged` / 定期再評価)して再計算。
+- トーストアクション: 引数 `action=open|complete|snooze&taskId=...&minutes=...`。`AppNotificationManager.NotificationInvoked` で処理。アプリ未起動からの起動時もアクティベーション引数を処理する。
+- スヌーズ = `notify_at` を現在+指定時間に更新し `notified_at` をクリア。
+
+### 4.4 常駐・起動
+- `StartupTask`(MSIX マニフェスト)でログイン時自動起動、`--background` 引数でウィンドウ非表示起動。
+- タスクトレイアイコン(H.NotifyIcon.WinUI 等)。ウィンドウ閉じる=非表示、メニューに「開く/終了」。
+- 単一インスタンス制御(`AppInstance.FindOrRegisterForKey`)。2 つ目の起動は既存インスタンスへリダイレクト。
+
+### 4.5 添付ファイル (Data: `AttachmentStore`)
+- 保存先: `%LOCALAPPDATA%\ToDo\attachments\{taskId}\{attachmentId}{ext}`(元のファイル名は DB に保持)。
+- 追加: ストリームコピー → サイズ/件数検証 → 画像判定(拡張子 + `BitmapDecoder` で試行)→ `is_image` 設定。
+- サムネイル: 画像のみ生成し `%LOCALAPPDATA%\ToDo\thumbs\` にキャッシュ(最大辺 256px)。
+- 開く: `Launcher.LaunchFileAsync`。実行形式は確認ダイアログ。
+- 削除: DB 行削除とファイル削除を同一ユースケース内で行い、失敗時は孤児ファイルを起動時クリーンアップ。
+
+### 4.6 かんばん
+- `ItemsRepeater`/`ListView` を列ごとに配置、ドラッグ&ドロップは WinUI 標準 DragDrop。
+- 列は `Status` を並び順で描画。列間移動 = `status_id` 更新+`kanban_order` 再採番。
+- スイムレーン(セクション別)は列 × セクションのグリッド。
+
+### 4.7 リスト表示・検索
+- `ItemsRepeater` + 仮想化。フィルタ(スマートビュー/タグ/検索語)は ViewModel でクエリ式として合成し DB 側で実行。
+
+## 5. 主なクラス(抜粋)
+
+- Core: `Group`, `Section`, `Status`, `TaskItem`, `Subtask`, `Tag`, `Attachment`, `Recurrence`, `StatusService`, `RecurrenceCalculator`, `TaskCompletionService`
+- Data: `TodoDbContext`, `ITaskRepository`, `AttachmentStore`
+- App: `MainViewModel`, `TaskListViewModel`, `KanbanViewModel`, `TaskDetailViewModel`, `StatusEditorViewModel`, `NotificationScheduler`, `TrayService`
+
+## 6. エラー処理・ログ
+
+- DB マイグレーション失敗時: 起動前に DB を `.bak` 退避し、利用者にエラー表示。
+- ファイル I/O 失敗(容量不足・アクセス拒否)はダイアログで通知し、DB 変更はロールバック。
+- ログ: `%LOCALAPPDATA%\ToDo\logs\`(Serilog、ローテーション)。個人データ(タイトル等)はログに出さない。
+
+## 7. git 運用
+
+- ブランチ: `main`(常に動作可能)+ 機能ブランチ `feature/<名前>`。
+- コミットメッセージ: Conventional Commits(`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`)。
+- `.gitignore`: .NET / Visual Studio 標準(bin, obj, .vs, *.user, パッケージ出力)。
+- バイナリ(画像等)は原則コミットしない。
+- バージョン: `vX.Y.Z` 表記、メジャーは指示があるまで 0(D-012)。リリース時に git タグ `vX.Y.Z` を付与し、csproj の `Version` と MSIX の `Package.appxmanifest`(`X.Y.Z.0`)を一致させる。

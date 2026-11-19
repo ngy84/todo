@@ -20,6 +20,26 @@ internal sealed class WindowMinSize
     [DllImport("comctl32.dll")] private static extern bool SetWindowSubclass(nint hWnd, SubclassProc proc, nuint id, nuint refData);
     [DllImport("comctl32.dll")] private static extern nint DefSubclassProc(nint hWnd, uint msg, nint wParam, nint lParam);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint hWnd);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hWnd, out Rect rect);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(nint hWnd, nint after, int x, int y, int cx, int cy, uint flags);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect { public int Left, Top, Right, Bottom; }
+
+    /// <summary>
+    /// ウィンドウが指定の大きさ(DIP)に満たなければ広げる(大きければそのまま)。
+    /// 既定のウィンドウが狭いと、起動直後から左ナビが自動で折りたたまれてしまうため、起動時に呼ぶ。
+    /// </summary>
+    public static void EnsureAtLeast(nint hwnd, double widthDip, double heightDip)
+    {
+        if (!GetWindowRect(hwnd, out var r)) return;
+        var scale = GetDpiForWindow(hwnd) / 96.0;
+        var width = Math.Max(r.Right - r.Left, (int)(widthDip * scale));
+        var height = Math.Max(r.Bottom - r.Top, (int)(heightDip * scale));
+        if (width == r.Right - r.Left && height == r.Bottom - r.Top) return;
+        const uint SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
+        SetWindowPos(hwnd, 0, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
 
     private readonly SubclassProc _proc;   // GC されないよう保持する
     private readonly double _minWidthDip, _minHeightDip;

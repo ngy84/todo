@@ -91,6 +91,13 @@ public sealed partial class MainWindow
         if (e.OriginalSource is CheckBox or Button or TextBox) return;
         if (VM.SelectedTask is not { } task) return;
 
+        if (e.Key == VirtualKey.Enter && !_detailOpen)
+        {
+            e.Handled = true;
+            OpenDetail();
+            return;
+        }
+
         var chord = ChordOf(e.Key);
         if (chord == _shortcuts[ShortcutCommand.DeleteTask])
         {

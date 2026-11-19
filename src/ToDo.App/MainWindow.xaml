@@ -9,13 +9,13 @@
 
     <Grid x:Name="Root">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="260" />
+            <ColumnDefinition x:Name="NavColumn" Width="260" />
             <ColumnDefinition Width="*" MinWidth="320" />
-            <ColumnDefinition Width="360" />
+            <ColumnDefinition x:Name="DetailColumn" Width="360" />
         </Grid.ColumnDefinitions>
 
         <!-- 左ペイン: スマートビュー / タグ / グループ・セクション -->
-        <Grid Grid.Column="0" Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="8" RowSpacing="4">
+        <Grid x:Name="NavFull" Grid.Column="0" Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="8" RowSpacing="4">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -92,9 +92,49 @@
                     </DataTemplate>
                 </TreeView.ItemTemplate>
             </TreeView>
-            <Button x:Name="SettingsButton" Grid.Row="5" Content="⚙ 設定" HorizontalAlignment="Stretch"
-                    Click="SettingsButton_Click" AutomationProperties.Name="設定" />
+            <Grid Grid.Row="5" ColumnSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="SettingsButton" Content="⚙ 設定" HorizontalAlignment="Stretch"
+                        Click="SettingsButton_Click" AutomationProperties.Name="設定" />
+                <Button x:Name="NavCollapseButton" Grid.Column="1" Click="NavCollapse_Click"
+                        AutomationProperties.Name="ナビゲーションを折りたたむ"
+                        ToolTipService.ToolTip="ナビゲーションを折りたたむ">
+                    <FontIcon Glyph="&#xE76B;" FontSize="14" />
+                </Button>
+            </Grid>
         </Grid>
+
+        <!-- 折りたたみ時のレール(アイコンのみ) -->
+        <StackPanel x:Name="NavRail" Grid.Column="0" Visibility="Collapsed" Spacing="4" Padding="6,8"
+                    Background="{ThemeResource LayerFillColorDefaultBrush}">
+            <Button Click="NavExpand_Click" Width="40" Height="40" Padding="0" HorizontalAlignment="Center"
+                    AutomationProperties.Name="ナビゲーションを展開" ToolTipService.ToolTip="ナビゲーションを展開">
+                <FontIcon Glyph="&#xE76C;" FontSize="14" />
+            </Button>
+            <Button Tag="0" Click="NavRailView_Click" Width="40" Height="40" Padding="0" HorizontalAlignment="Center"
+                    AutomationProperties.Name="今日" ToolTipService.ToolTip="今日">
+                <FontIcon Glyph="&#xE787;" FontSize="16" />
+            </Button>
+            <Button Tag="1" Click="NavRailView_Click" Width="40" Height="40" Padding="0" HorizontalAlignment="Center"
+                    AutomationProperties.Name="期限切れ" ToolTipService.ToolTip="期限切れ">
+                <FontIcon Glyph="&#xE7BA;" FontSize="16" />
+            </Button>
+            <Button Tag="2" Click="NavRailView_Click" Width="40" Height="40" Padding="0" HorizontalAlignment="Center"
+                    AutomationProperties.Name="フラグ付き" ToolTipService.ToolTip="フラグ付き">
+                <FontIcon Glyph="&#xE7C1;" FontSize="16" />
+            </Button>
+            <Button Tag="3" Click="NavRailView_Click" Width="40" Height="40" Padding="0" HorizontalAlignment="Center"
+                    AutomationProperties.Name="すべて" ToolTipService.ToolTip="すべて">
+                <FontIcon Glyph="&#xE8FD;" FontSize="16" />
+            </Button>
+            <Button Click="SettingsButton_Click" Width="40" Height="40" Padding="0" HorizontalAlignment="Center"
+                    AutomationProperties.Name="設定(レール)" ToolTipService.ToolTip="設定">
+                <FontIcon Glyph="&#xE713;" FontSize="16" />
+            </Button>
+        </StackPanel>
 
         <!-- 中央: タスク一覧 -->
         <Grid Grid.Column="1" Padding="16,12" RowSpacing="8">
@@ -117,6 +157,8 @@
                             Click="ManageStatusButton_Click" AutomationProperties.Name="ステータスを管理" />
                     <ToggleButton x:Name="KanbanToggle" Content="かんばん" Visibility="{x:Bind VM.CanKanban, Mode=OneWay}"
                                   Click="KanbanToggle_Click" AutomationProperties.Name="かんばん表示" />
+                    <Button x:Name="OpenDetailButton" Content="詳細を開く" Visibility="Collapsed" Click="OpenDetail_Click"
+                            AutomationProperties.Name="詳細を開く" />
                     <ToggleButton x:Name="GroupedToggle" Content="見出し付き" IsChecked="{x:Bind VM.GroupListGrouped, Mode=TwoWay}"
                                   Visibility="{x:Bind VM.IsGroupList, Mode=OneWay}"
                                   AutomationProperties.Name="セクションの見出しで分けて表示"
@@ -131,7 +173,7 @@
                      KeyDown="QuickAddBox_KeyDown" AutomationProperties.Name="タスクを追加" />
             <local:KanbanBoard x:Name="Board" Grid.Row="3" Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" />
             <ListView x:Name="TaskList" Grid.Row="3" ItemsSource="{x:Bind VM.Tasks}" Visibility="{x:Bind VM.ShowList, Mode=OneWay}"
-                      KeyDown="TaskList_KeyDown" AutomationProperties.Name="タスク一覧"
+                      KeyDown="TaskList_KeyDown" DoubleTapped="TaskList_DoubleTapped" AutomationProperties.Name="タスク一覧"
                       SelectionMode="Single" SelectionChanged="TaskList_SelectionChanged"
                       CanReorderItems="True" CanDragItems="True" AllowDrop="True"
                       DragItemsCompleted="TaskList_DragItemsCompleted">
@@ -196,9 +238,15 @@
         </Grid>
 
         <!-- 右ペイン: タスク詳細 -->
-        <ScrollViewer Grid.Column="2" Background="{ThemeResource LayerFillColorDefaultBrush}"
+        <ScrollViewer x:Name="DetailScroll" Grid.Column="2" Background="{ThemeResource LayerFillColorDefaultBrush}"
                       AllowDrop="True" DragOver="Detail_DragOver" Drop="Detail_Drop">
             <StackPanel x:Name="DetailPanel" Padding="16" Spacing="12" Visibility="Collapsed">
+                <Grid>
+                    <TextBlock Text="詳細" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                    <Button x:Name="DetailCloseButton" Content="✕" HorizontalAlignment="Right" Padding="8,2"
+                            Background="Transparent" BorderThickness="0" Click="DetailClose_Click"
+                            AutomationProperties.Name="詳細を閉じる" ToolTipService.ToolTip="詳細を閉じる" />
+                </Grid>
                 <TextBox x:Name="TitleBox" Header="タイトル" LostFocus="DetailBox_LostFocus" />
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>

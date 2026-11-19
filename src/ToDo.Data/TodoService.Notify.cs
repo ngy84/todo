@@ -103,4 +103,10 @@ public static class SettingKeys
 
     /// <summary>ショートカットのカスタマイズ(既定と異なるものだけの JSON。空なら既定)。D-022。</summary>
     public const string Shortcuts = "shortcuts";
+
+    /// <summary>左ナビをレール(アイコンのみ)に折りたたんでいるか。既定は展開(D-022)。</summary>
+    public const string NavCollapsed = "nav_collapsed";
+
+    /// <summary>詳細ペインを開いているか。既定は開く(D-022)。</summary>
+    public const string DetailOpen = "detail_open";
 }

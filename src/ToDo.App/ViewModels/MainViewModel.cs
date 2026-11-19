@@ -276,6 +276,22 @@ public partial class MainViewModel : ObservableObject
         foreach (var item in SmartViews) item.Count = await _svc.CountAsync(item.View);
     }
 
+    // ───────── ペインの開閉(D-022) ─────────
+
+    public async Task<(bool NavCollapsed, bool DetailOpen)> LoadLayoutAsync() =>
+        (await _svc.GetBoolSettingAsync(SettingKeys.NavCollapsed, false),
+         await _svc.GetBoolSettingAsync(SettingKeys.DetailOpen, true));
+
+    public async Task SaveLayoutAsync(bool navCollapsed, bool detailOpen)
+    {
+        try
+        {
+            await _svc.SetBoolSettingAsync(SettingKeys.NavCollapsed, navCollapsed);
+            await _svc.SetBoolSettingAsync(SettingKeys.DetailOpen, detailOpen);
+        }
+        catch (Exception ex) { AppLog.Error("Layout.Save", ex); }   // 保存に失敗しても操作は続ける
+    }
+
     // ───────── ショートカット(D-022) ─────────
 
     public async Task<Dictionary<ShortcutCommand, KeyChord>> LoadShortcutsAsync() =>

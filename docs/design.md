@@ -140,3 +140,7 @@ AppSetting(key, value)
 - App: `MainWindow.Shortcuts`(ルートの KeyDown でどこでも有効なコマンド、一覧・検索欄のコマンドは各 KeyDown で `ChordOf` と照合)、`MainViewModel.LoadShortcutsAsync/SaveShortcutsAsync`、設定画面 `SettingsDialog.BuildShortcutsEditor`(キーのボタンを押してから割り当てるキーを押す。変更はその場で保存・反映)。
 
 (v0.1.0 実装との差異メモと、v0.2.0〜v0.7.0 の追加メモは `docs/archive/design-history.md`。通常は読まない。)
+
+## v0.7.8 の追加(M8 8-5)
+- Core: `PaneLayoutRules`(ペインの幅・自動折りたたみのしきい値・表示の判定)。Data: 設定キー `SettingKeys.NavCollapsed` / `DetailOpen`。
+- App: `MainWindow.Layout`(`ApplyPaneLayout` が設定・ウィンドウ幅・選択中のタスクから列幅と表示を決める。`NavFull` / `NavRail` / `DetailScroll` / `OpenDetailButton`)、`Native/WindowMinSize.EnsureAtLeast`(起動時の最小の大きさの確保)。

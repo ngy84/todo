@@ -28,10 +28,14 @@ public sealed partial class MainWindow : Window
         Title = "ToDo";
         SetWindowIcon();
         // 3 ペイン(260 + 320 + 360 DIP)が収まる最小サイズ。これより狭いとレイアウトが崩れる
-        _minSize = Native.WindowMinSize.Apply(WinRT.Interop.WindowNative.GetWindowHandle(this), 980, 560);
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        _minSize = Native.WindowMinSize.Apply(hwnd, 980, 560);
+        // 既定のウィンドウが狭いと左ナビが自動で折りたたまれるため、通常の幅(1280 x 800 DIP)を確保する
+        Native.WindowMinSize.EnsureAtLeast(hwnd, 1280, 800);
         VM.PropertyChanged += VM_PropertyChanged;
         WireKanbanBoard();
         VM.FiltersReset += VM_FiltersReset;
+        Root.SizeChanged += (_, _) => ApplyPaneLayout();
         VM.TagListUpdating += () => _syncingTags = true;
         VM.TagListUpdated += RestoreTagSelection;
         RegisterPasteAccelerator();
@@ -39,6 +43,7 @@ public sealed partial class MainWindow : Window
         Root.Loaded += async (_, _) => await Safe(async () =>
         {
             _shortcuts = await VM.LoadShortcutsAsync();   // ユーザーのショートカット設定
+            await LoadLayoutAsync();                      // ペインの開閉状態
             await VM.LoadAsync();
             await VM.RestoreStartupViewAsync();   // 設定に従って、最後の画面 / 今日 / すべて を開く
         });
@@ -116,6 +121,7 @@ public sealed partial class MainWindow : Window
                 break;
             case nameof(MainViewModel.CurrentTask):
                 FillDetail();
+                ApplyPaneLayout();
                 break;
             case nameof(MainViewModel.SelectedTask):
                 Board.Select(VM.SelectedTask?.Id);

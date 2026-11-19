@@ -4,10 +4,10 @@
 各マイルストーン完了時に `verification.md` の該当項目を実施する。
 
 ## M8 使い勝手の改善(要望 2026-11-19。仕様は D-022)
-完了(v0.7.4〜v0.7.8)。詳細は `archive/tasks-archive.md`。画面の確認(F1〜F4)は未実施 → `archive/ui-test-plan.md`。
+完了(v0.7.4〜v0.7.8)。詳細は `archive/tasks-archive.md`。画面の確認(F1〜F4)は 2026-11-19 に実施済み(`archive/ui-test-plan.md`)。
 
 ## M9 操作性の改善 第 2 弾(要望 2026-11-19。仕様は D-023)
-完了(v0.7.9〜v0.7.12)。詳細は `archive/tasks-archive.md`。画面の確認(F1〜F8)は未実施 → `archive/ui-test-plan.md`。
+完了(v0.7.9〜v0.7.12)。詳細は `archive/tasks-archive.md`。画面の確認(F1〜F8)は 2026-11-19 に実施済み。不具合の修正は v0.7.13(`archive/ui-test-plan.md`)。
 
 ## M10〜M14 今後の機能(要望 2026-11-19。仕様は D-024。**すべて未着手・計画のみ**)
 実装の順序は下の「作業順」(2026-11-19 に M15 を最初へ見直し。確定)。着手時は `spec.md` / `design.md` を先に更新する。仕様は D-024(M10〜M14)・D-025(M15)。

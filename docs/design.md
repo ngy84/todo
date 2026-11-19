@@ -161,3 +161,11 @@ AppSetting(key, value)
 - App: `MainWindow.Layout`(`ApplyPaneLayout` が段階に応じて列幅・オーバーレイ・ボタンを切り替える)、`DialogLayout`(ダイアログの高さをウィンドウに収める)、ツールバーの `ScrollViewer`、`NavScrim`(左ナビのオーバーレイの背景)、`DetailBackButton`。最小サイズは `PaneLayoutRules.MinWindowWidth` / `MinWindowHeight`。
 - v0.7.12(修正): 一覧の行の 2 行目は TaskSubLineRules(Core)で組み立て、TaskVM.Line* を Run で並べる。行の右の列(期限・進捗・ステータス)は廃止。
 - v0.7.12(修正): 行の「…」は項目の右端に重ねる(MoreButton とフェードの矩形を 1 つの Grid にまとめ、その不透明度で出し入れ)。2 行目に期限のアイコン(📅)とステータスの色丸(TaskVM.StatusBrush)。
+
+
+## v0.7.13 の修正(画面操作テストの結果。D-023)
+- タグ検索は UpdateSourceTrigger=PropertyChanged。タスク一覧の Enter は AddHandler(handledEventsToo)で受ける(MainWindow.Shortcuts)。
+- 設定画面: ショートカットの拒否理由は行ごと(rowErrors)。バックアップ/復元は本文のボタン(押すとダイアログを閉じて、ExportAsync / RestoreAsync を実行)。
+- 行の「…」: List_PointerExited で CursorPosition(Native。GetCursorPos + ScreenToClient)を使い、窓外へ出たかを確認。
+- 添付のドロップ: AddFromDataPackageAsync は FileDrop(TryReadFileDropPathsAsync)を先に読む。Safe() は COM・IO・権限の例外も捕捉する。
+- 画面操作テスト(tests/ui): B0(B 用データ)・G1(バックアップ/復元)を追加。ホバーは Move-Mouse(mouse_event の絶対移動)。

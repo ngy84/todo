@@ -7,7 +7,7 @@ public static class PaneLayoutRules
     public const double NavWidth = 260;
 
     /// <summary>左ナビを折りたたんだとき(アイコンのみのレール)の幅。</summary>
-    public const double NavRailWidth = 52;
+    public const double NavRailWidth = 56;
 
     /// <summary>詳細ペインの幅。</summary>
     public const double DetailWidth = 360;

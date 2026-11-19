@@ -25,18 +25,32 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <ListView x:Name="SmartViewList" Grid.Row="0" ItemsSource="{x:Bind VM.SmartViews}"
-                      SelectionMode="Single" SelectionChanged="SmartViewList_SelectionChanged"
-                      AutomationProperties.Name="ビュー">
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="vm:SmartViewItem">
-                        <TextBlock Text="{x:Bind Label, Mode=OneWay}" AutomationProperties.Name="{x:Bind Label, Mode=OneWay}" />
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
+            <StackPanel Grid.Row="0" Spacing="4">
+                <!-- 開閉トグル: 展開時・折りたたみ時で同じ位置(左上)・同じアイコン(D-023) -->
+                <Button x:Name="NavCollapseButton" Click="NavCollapse_Click" Width="40" Height="40" Padding="0"
+                        HorizontalAlignment="Left" AutomationProperties.Name="ナビゲーションを折りたたむ"
+                        ToolTipService.ToolTip="ナビゲーションを折りたたむ">
+                    <FontIcon Glyph="&#xE700;" FontSize="16" />
+                </Button>
+                <ListView x:Name="SmartViewList" ItemsSource="{x:Bind VM.SmartViews}"
+                          SelectionMode="Single" SelectionChanged="SmartViewList_SelectionChanged"
+                          AutomationProperties.Name="ビュー">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SmartViewItem">
+                            <StackPanel Orientation="Horizontal" Spacing="12" AutomationProperties.Name="{x:Bind Label, Mode=OneWay}">
+                                <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" />
+                                <TextBlock Text="{x:Bind Label, Mode=OneWay}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </StackPanel>
 
             <Grid Grid.Row="1" Margin="4,8,4,0">
-                <TextBlock Text="タグ" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <FontIcon Glyph="&#xE8EC;" FontSize="14" />
+                    <TextBlock Text="タグ" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                </StackPanel>
                 <CheckBox x:Name="TagMatchAllCheck" Content="すべて一致" HorizontalAlignment="Right" MinWidth="0"
                           Click="TagMatchAllCheck_Click" AutomationProperties.Name="タグをすべて含む" />
             </Grid>
@@ -66,7 +80,10 @@
                                  Padding="4,2" />
             </StackPanel>
             <Grid Grid.Row="3" Margin="4,8,4,4">
-                <TextBlock Text="グループ" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <FontIcon Glyph="&#xE8B7;" FontSize="14" />
+                    <TextBlock Text="グループ" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                </StackPanel>
                 <Button x:Name="AddGroupButton" Content="＋ グループ" HorizontalAlignment="Right"
                         Click="AddGroupButton_Click" AutomationProperties.Name="グループを追加" />
             </Grid>
@@ -92,50 +109,48 @@
                     </DataTemplate>
                 </TreeView.ItemTemplate>
             </TreeView>
-            <Grid Grid.Row="5" ColumnSpacing="4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Button x:Name="SettingsButton" Content="⚙ 設定" HorizontalAlignment="Stretch"
-                        Click="SettingsButton_Click" AutomationProperties.Name="設定" />
-                <Button x:Name="NavCollapseButton" Grid.Column="1" Click="NavCollapse_Click"
-                        AutomationProperties.Name="ナビゲーションを折りたたむ"
-                        ToolTipService.ToolTip="ナビゲーションを折りたたむ">
-                    <FontIcon Glyph="&#xE76B;" FontSize="14" />
-                </Button>
-            </Grid>
+            <Button x:Name="SettingsButton" Grid.Row="5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Click="SettingsButton_Click" AutomationProperties.Name="設定">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <FontIcon Glyph="&#xE713;" FontSize="16" />
+                    <TextBlock Text="設定" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
         </Grid>
-
-        <!-- 折りたたみ時のレール(アイコンのみ) -->
-        <StackPanel x:Name="NavRail" Grid.Column="0" Visibility="Collapsed" Spacing="4" Padding="6,8"
-                    Background="{ThemeResource LayerFillColorDefaultBrush}">
-            <Button Click="NavExpand_Click" Width="40" Height="40" Padding="0" HorizontalAlignment="Center"
-                    AutomationProperties.Name="ナビゲーションを展開" ToolTipService.ToolTip="ナビゲーションを展開">
-                <FontIcon Glyph="&#xE76C;" FontSize="14" />
-            </Button>
-            <Button Tag="0" Click="NavRailView_Click" Width="40" Height="40" Padding="0" HorizontalAlignment="Center"
-                    AutomationProperties.Name="今日" ToolTipService.ToolTip="今日">
-                <FontIcon Glyph="&#xE787;" FontSize="16" />
-            </Button>
-            <Button Tag="1" Click="NavRailView_Click" Width="40" Height="40" Padding="0" HorizontalAlignment="Center"
-                    AutomationProperties.Name="期限切れ" ToolTipService.ToolTip="期限切れ">
-                <FontIcon Glyph="&#xE7BA;" FontSize="16" />
-            </Button>
-            <Button Tag="2" Click="NavRailView_Click" Width="40" Height="40" Padding="0" HorizontalAlignment="Center"
-                    AutomationProperties.Name="フラグ付き" ToolTipService.ToolTip="フラグ付き">
-                <FontIcon Glyph="&#xE7C1;" FontSize="16" />
-            </Button>
-            <Button Tag="3" Click="NavRailView_Click" Width="40" Height="40" Padding="0" HorizontalAlignment="Center"
-                    AutomationProperties.Name="すべて" ToolTipService.ToolTip="すべて">
-                <FontIcon Glyph="&#xE8FD;" FontSize="16" />
-            </Button>
-            <Button Click="SettingsButton_Click" Width="40" Height="40" Padding="0" HorizontalAlignment="Center"
+        <!-- 折りたたみ時のレール(アイコンのみ)。並びと位置は展開時と同じ: 上に開閉トグルとビュー、一番下に設定 -->
+        <Grid x:Name="NavRail" Grid.Column="0" Visibility="Collapsed" Padding="8"
+              Background="{ThemeResource LayerFillColorDefaultBrush}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel x:Name="NavRailViews" Spacing="4">
+                <Button Click="NavExpand_Click" Width="40" Height="40" Padding="0"
+                        AutomationProperties.Name="ナビゲーションを展開" ToolTipService.ToolTip="ナビゲーションを展開">
+                    <FontIcon Glyph="&#xE700;" FontSize="16" />
+                </Button>
+                <Button Tag="0" Click="NavRailView_Click" Width="40" Height="40" Padding="0"
+                        AutomationProperties.Name="今日" ToolTipService.ToolTip="今日">
+                    <FontIcon Glyph="&#xE787;" FontSize="16" />
+                </Button>
+                <Button Tag="1" Click="NavRailView_Click" Width="40" Height="40" Padding="0"
+                        AutomationProperties.Name="期限切れ" ToolTipService.ToolTip="期限切れ">
+                    <FontIcon Glyph="&#xE7BA;" FontSize="16" />
+                </Button>
+                <Button Tag="2" Click="NavRailView_Click" Width="40" Height="40" Padding="0"
+                        AutomationProperties.Name="フラグ付き" ToolTipService.ToolTip="フラグ付き">
+                    <FontIcon Glyph="&#xE7C1;" FontSize="16" />
+                </Button>
+                <Button Tag="3" Click="NavRailView_Click" Width="40" Height="40" Padding="0"
+                        AutomationProperties.Name="すべて" ToolTipService.ToolTip="すべて">
+                    <FontIcon Glyph="&#xE8FD;" FontSize="16" />
+                </Button>
+            </StackPanel>
+            <Button Grid.Row="1" Click="SettingsButton_Click" Width="40" Height="40" Padding="0"
                     AutomationProperties.Name="設定(レール)" ToolTipService.ToolTip="設定">
                 <FontIcon Glyph="&#xE713;" FontSize="16" />
             </Button>
-        </StackPanel>
-
+        </Grid>
         <!-- 中央: タスク一覧 -->
         <Grid Grid.Column="1" Padding="16,12" RowSpacing="8">
             <Grid.RowDefinitions>

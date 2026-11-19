@@ -31,6 +31,15 @@ public partial class SmartViewItem : ObservableObject
     public SmartView View { get; }
     public string Name { get; }
 
+    /// <summary>項目のアイコン(Segoe Fluent Icons)。展開時はテキストの左、折りたたみ時のレールにも同じものを使う。</summary>
+    public string Glyph => View switch
+    {
+        SmartView.Today => "",     // カレンダー
+        SmartView.Overdue => "",   // 警告
+        SmartView.Flagged => "",   // フラグ
+        _ => "",                   // 一覧
+    };
+
     [ObservableProperty] private int _count;
 
     public string Label => Count > 0 ? $"{Name}  ({Count})" : Name;

@@ -41,6 +41,19 @@ public sealed partial class MainWindow
         DetailColumn.Width = new GridLength(showDetail ? PaneLayoutRules.DetailWidth : 0);
         DetailScroll.Visibility = showDetail ? Visibility.Visible : Visibility.Collapsed;
         OpenDetailButton.Visibility = PaneLayoutRules.ShowOpenDetailButton(_detailOpen, hasTask) ? Visibility.Visible : Visibility.Collapsed;
+        UpdateRailSelection();
+    }
+
+    /// <summary>レールの、現在のスマートビューのボタンを強調する(展開時の一覧の選択表示に相当)。</summary>
+    private void UpdateRailSelection()
+    {
+        var accent = Application.Current.Resources.TryGetValue("AccentButtonStyle", out var style) ? style as Style : null;
+        foreach (var child in NavRailViews.Children)
+        {
+            if (child is not Button { Tag: string tag } button || !int.TryParse(tag, out var i)) continue;
+            var selected = i >= 0 && i < VM.SmartViews.Count && ReferenceEquals(VM.SelectedView, VM.SmartViews[i]);
+            button.Style = selected ? accent : null;
+        }
     }
 
     // ───────── 左ナビ ─────────

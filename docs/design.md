@@ -149,3 +149,6 @@ AppSetting(key, value)
 - Core: `GroupBySectionRules`(「セクション別」の状態の決定・旧設定からの移行)。Data: 設定キー `SettingKeys.GroupBySection`(`GroupListMode` は旧設定として読み取りのみ)。
 - App: `MainViewModel.GroupBySection` / `ShowSectionToggle`(旧 `GroupListGrouped` と `KanbanSwimlane` を統合)、`MainWindow.xaml` の `SectionToggle`、詳細ペインの並びの変更。
 - App: `CompactTimePicker`(時・分のコンボボックスによる時刻入力。期限・通知で使用)。Core: `TimeChoices`(時・分の選択肢)。
+
+## v0.7.10 の追加(M9 9-3)
+- App: 左ペインの開閉トグルを `NavFull` / `NavRail` の先頭に、設定を最下段に配置。`SmartViewItem.Glyph`、`MainWindow.Layout.UpdateRailSelection`。Core: `PaneLayoutRules.NavRailWidth` を 56 に変更。

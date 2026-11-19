@@ -113,6 +113,7 @@ public sealed partial class MainWindow : Window
                 SyncTreeSelection();
                 break;
             case nameof(MainViewModel.SelectedView):
+                UpdateRailSelection();
                 // ツリーとスマートビューは排他。VM 側の選択解除をリストへ反映する
                 if (!ReferenceEquals(SmartViewList.SelectedItem, VM.SelectedView))
                 {

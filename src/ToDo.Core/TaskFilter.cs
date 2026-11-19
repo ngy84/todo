@@ -27,6 +27,12 @@ public class TaskFilter
 
     /// <summary>指定するとそのセクション内に限定し、手動の並び順で返す。</summary>
     public Guid? SectionId { get; set; }
+
+    /// <summary>指定するとそのグループの全セクションのタスクに限定する(かんばん用)。</summary>
+    public Guid? GroupId { get; set; }
+
+    /// <summary>true ならかんばんの列内の並び順(KanbanOrder)で返す。</summary>
+    public bool OrderForKanban { get; set; }
     public IReadOnlyList<Guid> TagIds { get; set; } = Array.Empty<Guid>();
     public TagMatchMode TagMode { get; set; } = TagMatchMode.Any;
     public string? Keyword { get; set; }

@@ -137,3 +137,13 @@ AppSetting(key, value)
 - Core: `TaskFilter`(ビュー/セクション/タグ/キーワード/完了非表示)、`SmartView`、`TagMatchMode`、`DueRules`(期限切れ・今日の純粋ロジック)。
 - Data: `TodoService.QueryTasksAsync(TaskFilter)` が全ビューの一覧取得を担う(セクション指定時は手動順、それ以外は期限順 → グループ → セクション → 手動順)。`CountAsync(SmartView)` で件数。キーワードは `LIKE ... ESCAPE`(`%` `_` はリテラル扱い)。タグ名は NOCASE 照合順序で大文字小文字を区別しない。
 - App: 左ペインにスマートビュー/タグ絞り込み(複数選択、「すべて一致」)/ツリー。ツリーとスマートビューは排他選択。検索は 300ms のデバウンス。一覧の再読込は世代番号で古い結果を破棄する。
+
+## 10. v0.3.0 の追加(かんばん・ステータス編集)
+
+- スキーマ: `Task.KanbanOrder` を追加(マイグレーション `AddKanbanOrder`)。
+- Data: `TaskFilter.GroupId` / `OrderForKanban`、`TodoService.MoveTaskInKanbanAsync(taskId, statusId, beforeTaskId)`(トランザクションで列の並びを 0.. に再採番)。新規作成・ステータス変更・グループ間移動したタスクは移動先の列の末尾に付く。
+- App:
+  - `KanbanBoard`(コードのみの UserControl): ヘッダー行 + 列セル(各セルは `ListView`)。通常は列内でスクロール、レーン表示は全体を縦スクロール。ドロップ位置から「どのカードの手前か」を求めてイベントで通知(DB 更新は ViewModel 側)。
+  - `KanbanCard`(UserControl): `TaskVM` にバインド。フラグ操作・選択・右クリックメニュー。
+  - `StatusEditor`: ステータス管理ダイアログ。操作ごとに即反映し、ルール違反はダイアログ内にエラー表示。
+  - `MainViewModel`: `IsKanban` / `KanbanSwimlane` / `ShowKanban`(グループ文脈のときのみ有効)。`TasksReloaded` でボードを再構築。かんばん表示中の更新は一覧全体を再読込する(列の移動が起こりうるため)。

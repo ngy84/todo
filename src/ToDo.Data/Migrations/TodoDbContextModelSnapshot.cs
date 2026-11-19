@@ -191,6 +191,9 @@ namespace ToDo.Data.Migrations
                     b.Property<bool>("Flag")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("KanbanOrder")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid>("SectionId")
                         .HasColumnType("TEXT");
 

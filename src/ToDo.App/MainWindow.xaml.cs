@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         Title = "ToDo";
         VM.PropertyChanged += VM_PropertyChanged;
+        WireKanbanBoard();
         Root.Loaded += async (_, _) => await Safe(() => VM.LoadAsync());
     }
 
@@ -100,6 +101,7 @@ public sealed partial class MainWindow : Window
                 FillDetail();
                 break;
             case nameof(MainViewModel.SelectedTask):
+                Board.Select(VM.SelectedTask?.Id);
                 if (!ReferenceEquals(TaskList.SelectedItem, VM.SelectedTask))
                     TaskList.SelectedItem = VM.SelectedTask;
                 break;
@@ -276,15 +278,23 @@ public sealed partial class MainWindow : Window
 
     private async void DeleteTask_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuFlyoutItem { Tag: TaskVM t }) return;
-        if (await ConfirmAsync($"タスク「{t.Title}」とそのサブタスクを削除します。"))
-            await Safe(() => VM.DeleteTaskAsync(t.Id));
+        if (sender is MenuFlyoutItem { Tag: TaskVM t }) await DeleteTaskWithConfirmAsync(t);
     }
 
     private async void MoveTask_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuFlyoutItem { Tag: TaskVM t }) return;
-        var items = VM.AllSections().Where(s => s.SectionId != VM.CurrentSection?.Id).ToList();
+        if (sender is MenuFlyoutItem { Tag: TaskVM t }) await MoveTaskDialogAsync(t);
+    }
+
+    private async Task DeleteTaskWithConfirmAsync(TaskVM t)
+    {
+        if (await ConfirmAsync($"タスク「{t.Title}」とそのサブタスクを削除します。"))
+            await Safe(() => VM.DeleteTaskAsync(t.Id));
+    }
+
+    private async Task MoveTaskDialogAsync(TaskVM t)
+    {
+        var items = VM.AllSections().Where(s => s.SectionId != t.SectionId).ToList();
         if (items.Count == 0) { await ShowMessageAsync("移動先のセクションがありません。"); return; }
 
         var combo = new ComboBox { ItemsSource = items.Select(i => i.Label).ToList(), SelectedIndex = 0, MinWidth = 280 };
@@ -297,6 +307,38 @@ public sealed partial class MainWindow : Window
         var target = items[combo.SelectedIndex].SectionId;
         await Safe(() => VM.MoveTaskAsync(t.Id, target));
     }
+
+    // ───────── かんばん ─────────
+
+    private void WireKanbanBoard()
+    {
+        VM.TasksReloaded += RebuildBoard;
+        Board.CardSelected += t => VM.SelectedTask = t;
+        Board.CardMoved += async (taskId, statusId, before) =>
+            await Safe(() => VM.MoveKanbanAsync(taskId, statusId, before));
+        Board.CardFlagClicked += async t => await Safe(() => VM.ToggleFlagAsync(t));
+        Board.CardMoveSectionRequested += async t => await MoveTaskDialogAsync(t);
+        Board.CardDeleteRequested += async t => await DeleteTaskWithConfirmAsync(t);
+        Board.ManageStatusesRequested += async () => await StatusEditor.ShowAsync(VM, Root.XamlRoot);
+        Board.AddStatusRequested += async () =>
+        {
+            var name = await PromptAsync("新しいステータス名");
+            if (name != null) await Safe(() => VM.AddStatusAsync(name, StatusKind.InProgress));
+        };
+    }
+
+    private void RebuildBoard()
+    {
+        if (!VM.ShowKanban) return;
+        Board.Rebuild(VM.KanbanStatuses.ToList(), VM.Tasks.ToList(), VM.KanbanSwimlane, VM.KanbanSections, VM.SelectedTask?.Id);
+    }
+
+    private void KanbanToggle_Click(object sender, RoutedEventArgs e) => VM.IsKanban = KanbanToggle.IsChecked == true;
+
+    private void SwimlaneCheck_Click(object sender, RoutedEventArgs e) => VM.KanbanSwimlane = SwimlaneCheck.IsChecked == true;
+
+    private async void ManageStatusButton_Click(object sender, RoutedEventArgs e) =>
+        await StatusEditor.ShowAsync(VM, Root.XamlRoot);
 
     // ───────── 詳細ペイン ─────────
 

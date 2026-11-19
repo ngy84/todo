@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:ToDo.App.ViewModels"
     xmlns:models="using:ToDo.Core.Models"
+    xmlns:local="using:ToDo.App"
     Title="ToDo">
 
     <Grid x:Name="Root">
@@ -84,19 +85,32 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Grid>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
                 <TextBlock x:Name="SectionTitle" Text="{x:Bind VM.HeaderText, Mode=OneWay}"
                            Style="{StaticResource TitleTextBlockStyle}" TextTrimming="CharacterEllipsis"
-                           Margin="0,0,140,0" />
-                <ToggleButton x:Name="HideDoneToggle" Content="完了を隠す" HorizontalAlignment="Right"
-                              Click="HideDoneToggle_Click" />
+                           VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <CheckBox x:Name="SwimlaneCheck" Content="セクション別" MinWidth="0"
+                              Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" Click="SwimlaneCheck_Click"
+                              AutomationProperties.Name="セクション別に表示" />
+                    <Button x:Name="ManageStatusButton" Content="ステータス" Visibility="{x:Bind VM.CanKanban, Mode=OneWay}"
+                            Click="ManageStatusButton_Click" AutomationProperties.Name="ステータスを管理" />
+                    <ToggleButton x:Name="KanbanToggle" Content="かんばん" Visibility="{x:Bind VM.CanKanban, Mode=OneWay}"
+                                  Click="KanbanToggle_Click" AutomationProperties.Name="かんばん表示" />
+                    <ToggleButton x:Name="HideDoneToggle" Content="完了を隠す" Click="HideDoneToggle_Click" />
+                </StackPanel>
             </Grid>
             <TextBox x:Name="SearchBox" Grid.Row="1" PlaceholderText="検索(タイトル・説明・サブタスク・タグ)"
                      TextChanged="SearchBox_TextChanged" AutomationProperties.Name="検索" />
             <TextBox x:Name="QuickAddBox" Grid.Row="2" PlaceholderText="タスクを追加して Enter"
                      IsEnabled="{x:Bind VM.CanQuickAdd, Mode=OneWay}"
                      KeyDown="QuickAddBox_KeyDown" AutomationProperties.Name="タスクを追加" />
-            <ListView x:Name="TaskList" Grid.Row="3" ItemsSource="{x:Bind VM.Tasks}"
+            <local:KanbanBoard x:Name="Board" Grid.Row="3" Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" />
+            <ListView x:Name="TaskList" Grid.Row="3" ItemsSource="{x:Bind VM.Tasks}" Visibility="{x:Bind VM.ShowList, Mode=OneWay}"
                       SelectionMode="Single" SelectionChanged="TaskList_SelectionChanged"
                       CanReorderItems="True" CanDragItems="True" AllowDrop="True"
                       DragItemsCompleted="TaskList_DragItemsCompleted">

@@ -67,6 +67,11 @@ public partial class TaskVM : ObservableObject
 
     public Guid Id { get; }
 
+    /// <summary>かんばんの列・レーン判定用。</summary>
+    public Guid StatusId { get; private set; }
+    public Guid SectionId { get; private set; }
+    public string SectionName { get; private set; } = "";
+
     [ObservableProperty] private string _title = "";
     [ObservableProperty] private bool _isDone;
     [ObservableProperty] private string _statusName = "";
@@ -95,6 +100,9 @@ public partial class TaskVM : ObservableObject
 
     public void Update(TaskItem t)
     {
+        StatusId = t.StatusId;
+        SectionId = t.SectionId;
+        SectionName = t.Section?.Name ?? SectionName;
         Title = t.Title;
         IsDone = t.Status?.Kind == StatusKind.Done;
         // 完了タスクは打ち消し線+薄く表示

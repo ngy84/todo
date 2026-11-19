@@ -45,6 +45,24 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _canQuickAdd;
     [ObservableProperty] private bool _showLocation;
 
+    /// <summary>かんばん表示を選んでいるか(グループ文脈のときだけ実際に表示される)。</summary>
+    [ObservableProperty] private bool _isKanban;
+    [ObservableProperty] private bool _kanbanSwimlane;
+
+    /// <summary>かんばん対象のグループ(グループ/セクション選択中)。スマートビュー選択中は null。</summary>
+    public Guid? CurrentGroupId => SelectedView == null && SelectedNode != null ? SelectedNode.GroupId : null;
+    public bool CanKanban => CurrentGroupId != null;
+    public bool ShowKanban => IsKanban && CanKanban;
+    public bool ShowList => !ShowKanban;
+
+    /// <summary>かんばんの列(= グループのステータス、並び順どおり)。</summary>
+    public ObservableCollection<Status> KanbanStatuses { get; } = new();
+    public IReadOnlyList<(Guid Id, string Name)> KanbanSections =>
+        CurrentGroupId is { } gid ? (Nodes.FirstOrDefault(n => n.Id == gid)?.Children.Select(c => (c.Id, c.Name)).ToList() ?? new()) : new();
+
+    /// <summary>一覧を読み込み直した直後に通知する(かんばんの再構築用)。</summary>
+    public event Action? TasksReloaded;
+
     private const string HeaderEmpty = "セクションまたはビューを選択してください";
 
     /// <summary>選択中のセクション(グループ選択時・ビュー選択時は null)。</summary>
@@ -122,7 +140,13 @@ public partial class MainViewModel : ObservableObject
             Keyword = Keyword,
             HideDone = HideDone,
         };
-        if (SelectedView is { } v) f.View = v.View;
+        if (ShowKanban && CurrentGroupId is { } gid)
+        {
+            // かんばん: グループの全セクションのタスクを列内の並び順で取得する
+            f.GroupId = gid;
+            f.OrderForKanban = true;
+        }
+        else if (SelectedView is { } v) f.View = v.View;
         else if (CurrentSection is { } s) f.SectionId = s.Id;
         else if (HasFilter) f.View = SmartView.All;       // 選択なしでも検索・タグ絞り込みは全体が対象
         else return null;
@@ -131,6 +155,7 @@ public partial class MainViewModel : ObservableObject
 
     private string BuildHeader()
     {
+        if (ShowKanban && Nodes.FirstOrDefault(x => x.Id == CurrentGroupId) is { } kg) return kg.Name + " — かんばん";
         if (SelectedView is { } v) return v.Name;
         if (CurrentSection is { } s)
         {
@@ -149,18 +174,45 @@ public partial class MainViewModel : ObservableObject
         var items = filter == null ? new List<TaskItem>() : await _svc.QueryTasksAsync(filter);
         if (version != _reloadVersion) return;   // より新しい再読込が始まっている
 
-        // 横断ビュー(ビュー選択・検索)では、各行に所属(グループ / セクション)を表示する
-        var showLocation = SelectedView != null || CurrentSection == null;
+        // 横断ビュー(ビュー選択・検索)では各行に所属(グループ / セクション)を表示する。
+        // かんばんはセクション別レーンでなければ、カードに所属セクションを表示する
+        var showLocation = ShowKanban ? !KanbanSwimlane : SelectedView != null || CurrentSection == null;
+
+        // かんばんの列(ステータス)は一覧と同じタイミングで読み直す
+        List<Status>? statuses = null;
+        if (ShowKanban && CurrentGroupId is { } gid) statuses = await _svc.GetStatusesAsync(gid);
+        if (version != _reloadVersion) return;
+
         Tasks.Clear();
         foreach (var t in items) Tasks.Add(new TaskVM(t, showLocation));
+        KanbanStatuses.Clear();
+        if (statuses != null) foreach (var s in statuses) KanbanStatuses.Add(s);
         ShowLocation = showLocation;
         HeaderText = BuildHeader();
         CanQuickAdd = CurrentSection != null;
 
         SelectedTask = Tasks.FirstOrDefault(t => t.Id == keep);
         if (SelectedTask == null) await LoadDetailAsync(null);
+        TasksReloaded?.Invoke();
         await RefreshCountsAsync();
     }
+
+    private void NotifyKanbanState()
+    {
+        OnPropertyChanged(nameof(CurrentGroupId));
+        OnPropertyChanged(nameof(CanKanban));
+        OnPropertyChanged(nameof(ShowKanban));
+        OnPropertyChanged(nameof(ShowList));
+        OnPropertyChanged(nameof(KanbanSections));
+    }
+
+    partial void OnIsKanbanChanged(bool value)
+    {
+        NotifyKanbanState();
+        _ = ReloadTasksAsync();
+    }
+
+    partial void OnKanbanSwimlaneChanged(bool value) => _ = ReloadTasksAsync();
 
     public async Task RefreshCountsAsync()
     {
@@ -171,6 +223,7 @@ public partial class MainViewModel : ObservableObject
     {
         // ツリーとスマートビューは排他的に選択する
         if (value != null && SelectedView != null) SelectedView = null;
+        NotifyKanbanState();
         SelectedTask = null;
         _ = ReloadTasksAsync();
     }
@@ -178,6 +231,7 @@ public partial class MainViewModel : ObservableObject
     partial void OnSelectedViewChanged(SmartViewItem? value)
     {
         if (value != null && SelectedNode != null) SelectedNode = null;
+        NotifyKanbanState();
         SelectedTask = null;
         _ = ReloadTasksAsync();
     }
@@ -357,6 +411,52 @@ public partial class MainViewModel : ObservableObject
         await ReloadTasksAsync();
     }
 
+    // ───────── かんばん・ステータス編集 ─────────
+
+    /// <summary>カードを列へ移動する(同じ列なら並べ替え)。beforeTaskId の手前に挿入、null なら末尾。</summary>
+    public async Task MoveKanbanAsync(Guid taskId, Guid statusId, Guid? beforeTaskId)
+    {
+        await _svc.MoveTaskInKanbanAsync(taskId, statusId, beforeTaskId);
+        await ReloadTasksAsync();
+        if (SelectedTask?.Id == taskId) await LoadDetailAsync(taskId);
+    }
+
+    public Task<List<Status>> GetCurrentStatusesAsync() =>
+        CurrentGroupId is { } gid ? _svc.GetStatusesAsync(gid) : Task.FromResult(new List<Status>());
+
+    public async Task AddStatusAsync(string name, StatusKind kind, string? color = null)
+    {
+        if (CurrentGroupId is not { } gid) return;
+        await _svc.AddStatusAsync(gid, name, kind, color);
+        await AfterStatusChangeAsync();
+    }
+
+    public async Task UpdateStatusAsync(Status s, string name, StatusKind kind, string color)
+    {
+        await _svc.UpdateStatusAsync(s.Id, name, kind, color);
+        await AfterStatusChangeAsync();
+    }
+
+    public async Task ReorderStatusesAsync(IReadOnlyList<Guid> orderedIds)
+    {
+        if (CurrentGroupId is not { } gid) return;
+        await _svc.ReorderStatusesAsync(gid, orderedIds);
+        await AfterStatusChangeAsync();
+    }
+
+    public async Task DeleteStatusAsync(Guid id, Guid migrateToId)
+    {
+        await _svc.DeleteStatusAsync(id, migrateToId);
+        await AfterStatusChangeAsync();
+    }
+
+    /// <summary>ステータス編集後、一覧(かんばんの列)と詳細ペインのステータス欄を更新する。</summary>
+    private async Task AfterStatusChangeAsync()
+    {
+        await ReloadTasksAsync();
+        if (SelectedTask != null) await LoadDetailAsync(SelectedTask.Id);
+    }
+
     /// <summary>手動の並べ替え(ドラッグ&ドロップ)が有効か。絞り込み・完了非表示中は無効。</summary>
     public bool CanReorder => CurrentSection != null && !HasFilter && !HideDone;
 
@@ -369,7 +469,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>1 件の変更を一覧へ反映する。ビュー/絞り込み中は所属が変わりうるため全体を再読込する。</summary>
     private async Task RefreshTaskAsync(Guid taskId, bool reloadDetail = true)
     {
-        if (HideDone || SelectedView != null || HasFilter)
+        if (HideDone || SelectedView != null || HasFilter || ShowKanban)
         {
             await ReloadTasksAsync();
             if (reloadDetail && SelectedTask?.Id == taskId) await LoadDetailAsync(taskId);

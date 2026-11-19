@@ -64,6 +64,9 @@ public class TaskItem
     public DateTime? DueDate { get; set; }
     public bool DueHasTime { get; set; }
 
+    /// <summary>かんばんの同一列内での並び順(列=ステータスごとに 0.. で採番)。</summary>
+    public int KanbanOrder { get; set; }
+
     public List<Subtask> Subtasks { get; set; } = new();
     public List<Tag> Tags { get; set; } = new();
 }

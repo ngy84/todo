@@ -233,6 +233,7 @@ public partial class TodoService
         {
             SectionId = sectionId, StatusId = initial.Id, Title = title,
             SortOrder = order, CreatedAt = now, UpdatedAt = now,
+            KanbanOrder = await NextKanbanOrder(db, initial.Id),
         };
         db.Tasks.Add(task);
         await db.SaveChangesAsync();
@@ -257,6 +258,7 @@ public partial class TodoService
         var t = await db.Tasks.Include(x => x.Section).FirstOrDefaultAsync(x => x.Id == taskId) ?? throw NotFound("タスク");
         var st = await db.Statuses.FindAsync(statusId) ?? throw NotFound("ステータス");
         if (st.GroupId != t.Section!.GroupId) throw new TodoRuleException("別グループのステータスは設定できません。");
+        if (t.StatusId != st.Id) t.KanbanOrder = await NextKanbanOrder(db, st.Id);
         ApplyStatus(t, st);
         await db.SaveChangesAsync();
     }
@@ -273,6 +275,7 @@ public partial class TodoService
         var t = await db.Tasks.Include(x => x.Section).FirstOrDefaultAsync(x => x.Id == taskId) ?? throw NotFound("タスク");
         var statuses = await db.Statuses.Where(s => s.GroupId == t.Section!.GroupId).ToListAsync();
         var st = StatusRules.FirstOfKind(statuses, kind) ?? throw new TodoRuleException("対応するステータスがありません。");
+        if (t.StatusId != st.Id) t.KanbanOrder = await NextKanbanOrder(db, st.Id);
         ApplyStatus(t, st);
         await db.SaveChangesAsync();
     }
@@ -295,6 +298,7 @@ public partial class TodoService
         {
             var statuses = await db.Statuses.Where(s => s.GroupId == target.GroupId).ToListAsync();
             var mapped = StatusRules.MapToGroup(t.Status!, statuses) ?? throw new TodoRuleException("移動先に対応するステータスがありません。");
+            t.KanbanOrder = await NextKanbanOrder(db, mapped.Id);
             ApplyStatus(t, mapped);
         }
 

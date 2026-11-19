@@ -1,0 +1,38 @@
+<UserControl
+    x:Class="ToDo.App.KanbanCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border x:Name="Frame" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1" CornerRadius="6" Padding="10,8">
+        <StackPanel Spacing="4">
+            <Grid ColumnSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind Task.Title, Mode=OneWay}" TextWrapping="Wrap"
+                           TextDecorations="{x:Bind Task.TitleDecorations, Mode=OneWay}"
+                           Opacity="{x:Bind Task.TitleOpacity, Mode=OneWay}" />
+                <Button x:Name="FlagButton" Grid.Column="1" Content="{x:Bind Task.FlagGlyph, Mode=OneWay}"
+                        Opacity="{x:Bind Task.FlagOpacity, Mode=OneWay}" Click="FlagButton_Click"
+                        Background="Transparent" BorderThickness="0" Padding="4,0" VerticalAlignment="Top"
+                        AutomationProperties.Name="フラグ" />
+            </Grid>
+            <TextBlock Text="{x:Bind Task.SubText, Mode=OneWay}" Visibility="{x:Bind Task.HasSubText, Mode=OneWay}"
+                       Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="{x:Bind Task.DueText, Mode=OneWay}" Visibility="{x:Bind Task.ShowDue, Mode=OneWay}"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="{x:Bind Task.DueText, Mode=OneWay}" Visibility="{x:Bind Task.ShowOverdue, Mode=OneWay}"
+                           Style="{StaticResource CaptionTextBlockStyle}" Foreground="#D13438" FontWeight="SemiBold" />
+                <TextBlock Text="{x:Bind Task.Progress, Mode=OneWay}" Visibility="{x:Bind Task.HasSubtasks, Mode=OneWay}"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

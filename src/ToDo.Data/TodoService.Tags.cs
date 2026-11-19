@@ -126,6 +126,8 @@ public partial class TodoService
         foreach (var t in tasks) t.Subtasks = t.Subtasks.OrderBy(s => s.SortOrder).ToList();
 
         if (filter.SectionId != null) return tasks.OrderBy(t => t.SortOrder).ToList();
+        if (filter.OrderForKanban)
+            return tasks.OrderBy(t => t.KanbanOrder).ThenBy(t => t.Section!.SortOrder).ThenBy(t => t.SortOrder).ToList();
 
         return tasks
             .OrderBy(t => t.DueDate == null)
@@ -150,6 +152,7 @@ public partial class TodoService
         var tomorrow = today.AddDays(1);
 
         if (f.SectionId is { } sectionId) q = q.Where(t => t.SectionId == sectionId);
+        if (f.GroupId is { } groupId) q = q.Where(t => t.Section!.GroupId == groupId);
 
         switch (f.View)
         {

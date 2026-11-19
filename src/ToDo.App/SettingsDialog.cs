@@ -62,7 +62,7 @@ public static class SettingsDialog
             "下のボタンで、すべてのデータ(タスク・設定・添付ファイル)を ZIP に保存、または ZIP から復元できます。"
           + "復元すると現在のデータはすべて置き換えられます(復元の直前の状態は自動でバックアップされます)。");
 
-        var content = new StackPanel { Spacing = 12, MinWidth = 460 };
+        var content = new StackPanel { Spacing = 12 };   // 幅は固定しない(最小 360 DIP のウィンドウに収める)
         content.Children.Add(resident);
         content.Children.Add(residentHelp);
         content.Children.Add(Separator());
@@ -81,7 +81,7 @@ public static class SettingsDialog
         var result = await new ContentDialog
         {
             Title = "設定",
-            Content = new ScrollViewer { Content = content, MaxHeight = 560, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+            Content = new ScrollViewer { Content = content, MaxHeight = DialogLayout.MaxContentHeight(xamlRoot, 560), VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
             PrimaryButtonText = "バックアップを作成…",
             SecondaryButtonText = "バックアップから復元…",
             CloseButtonText = "閉じる",

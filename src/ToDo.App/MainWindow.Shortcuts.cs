@@ -91,7 +91,7 @@ public sealed partial class MainWindow
         if (e.OriginalSource is CheckBox or Button or TextBox) return;
         if (VM.SelectedTask is not { } task) return;
 
-        if (e.Key == VirtualKey.Enter && !_detailOpen)
+        if (e.Key == VirtualKey.Enter && _detailPlacement == DetailPlacement.Hidden)
         {
             e.Handled = true;
             OpenDetail();

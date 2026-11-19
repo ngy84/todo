@@ -124,9 +124,23 @@ public partial class TaskVM : ObservableObject
     /// <summary>「グループ / セクション」(横断ビューで所属を示す)。</summary>
     [ObservableProperty] private string _location = "";
 
-    /// <summary>タイトル下の補助行(横断ビューでは所属 + タグ)。</summary>
+    /// <summary>かんばんのカードの補助行(所属 + タグ + 通知 + 添付)。期限・進捗はカードが別に表示する。</summary>
     [ObservableProperty] private string _subText = "";
     [ObservableProperty] private bool _hasSubText;
+
+    // 一覧の行の 2 行目(セクション → 期限 → ステータス → タグ・通知・添付。TaskSubLineRules)。各要素に区切りを含む
+    [ObservableProperty] private string _lineLocation = "";
+    [ObservableProperty] private string _lineDue = "";
+    [ObservableProperty] private string _lineOverdue = "";
+    [ObservableProperty] private string _lineStatusLead = "";
+    [ObservableProperty] private string _lineStatusDot = "";
+    [ObservableProperty] private string _lineStatus = "";
+
+    /// <summary>ステータスの色丸の色(ステータスに設定した色)。</summary>
+    [ObservableProperty] private Microsoft.UI.Xaml.Media.Brush? _statusBrush;
+    [ObservableProperty] private string _lineRest = "";
+    [ObservableProperty] private string _lineFull = "";
+    [ObservableProperty] private bool _hasLine;
 
     public void Update(TaskItem t)
     {
@@ -166,6 +180,22 @@ public partial class TaskVM : ObservableObject
         UpdateCardThumbnail(t);
         SubText = string.Join("   ", new[] { _showLocation ? (_sectionOnly ? SectionName : Location) : "", TagsText, NotifyText, AttachText }.Where(s => s.Length > 0));
         HasSubText = SubText.Length > 0;
+
+        // 一覧の行の 2 行目。期限・ステータスは右の列に出さず、ここ(セクションとタグの間)に出す。狭い幅でタイトルに重ならない
+        var line = TaskSubLineRules.Compose(
+            _showLocation ? (_sectionOnly ? SectionName : Location) : "",
+            ShowDue || ShowOverdue ? "📅 " + DueText : "", ShowOverdue,   // 期限にはカレンダーのアイコン(通知の 🔔 と同じ要領)
+            StatusName, Progress, TagsText, NotifyText, AttachText);
+        LineLocation = line.Location;
+        LineDue = line.Due;
+        LineOverdue = line.Overdue;
+        LineStatusLead = line.StatusLead;
+        LineStatus = line.Status;
+        LineStatusDot = line.Status.Length > 0 ? "● " : "";   // ステータスの色丸
+        StatusBrush = UiColors.Brush(t.Status?.Color);
+        LineRest = line.Rest;
+        LineFull = line.Full;
+        HasLine = !line.IsEmpty;
     }
 
     private void UpdateCardThumbnail(TaskItem t)

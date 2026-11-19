@@ -1,19 +1,32 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using ToDo.App.ViewModels;
 using ToDo.Core;
 
 namespace ToDo.App;
 
-/// <summary>ペインの開閉(D-022): 左ナビはアイコンのみのレールへ、詳細ペインは閉じられ、閉じると中央が広がる。</summary>
+/// <summary>
+/// ペインの開閉と、ウィンドウ幅に応じたレイアウト(D-022・D-023)。最小幅は 360 DIP。
+/// 広い(≥ 900): 左ナビ + 一覧 + 詳細。中(700〜900): レール + 一覧 + 詳細(左ナビは全面オーバーレイ)。
+/// 狭い(&lt; 700): レール + 一覧(詳細は全面に重ねて「← 戻る」、左ナビは全面オーバーレイ)。
+/// 段階・表示の判定は <see cref="PaneLayoutRules"/>(Core)、ここはその結果を画面へ反映する。
+/// </summary>
 public sealed partial class MainWindow
 {
     // ユーザーの設定(保存する)
-    private bool _navCollapsed;
-    private bool _detailOpen = true;
+    private bool _navCollapsed;         // 広いときの左ナビ: レールに折りたたんでいるか
+    private bool _detailOpen = true;    // 広い・中のときの詳細ペイン: 開いているか
 
-    // 幅が狭くて自動で折りたたまれているときに、ユーザーが明示的に展開した(幅が戻るまで有効。保存しない)
-    private bool _navForcedOpenWhenNarrow;
+    // 一時的な状態(保存しない)
+    private bool _navOverlayOpen;       // 中・狭いときに、左ナビを全面オーバーレイとして開いている
+    private bool _detailOverlayOpen;    // 狭いときに、詳細を全面に重ねて開いている
+
+    private LayoutMode _mode = LayoutMode.Wide;
+    private DetailPlacement _detailPlacement = DetailPlacement.Hidden;
+    private Brush? _navFullBackground;
+    private Brush? _detailBackground;
 
     private async Task LoadLayoutAsync()
     {
@@ -23,24 +36,86 @@ public sealed partial class MainWindow
 
     private void SaveLayout() => _ = VM.SaveLayoutAsync(_navCollapsed, _detailOpen);
 
+    /// <summary>重ねて表示するペインの背景(不透明)。</summary>
+    private static Brush? SolidBackground() =>
+        Application.Current.Resources.TryGetValue("SolidBackgroundFillColorBaseBrush", out var brush) ? brush as Brush : null;
+
     /// <summary>設定・ウィンドウ幅・選択中のタスクから、各ペインの幅と表示を決める。</summary>
     private void ApplyPaneLayout()
     {
         var width = Root.ActualWidth;
-        if (width >= PaneLayoutRules.AutoCollapseNavBelowWidth) _navForcedOpenWhenNarrow = false;
-
-        var navCollapsed = width > 0
-            ? PaneLayoutRules.IsNavCollapsed(_navCollapsed, _navForcedOpenWhenNarrow, width)
-            : _navCollapsed;   // まだ幅が決まっていない(起動直後)ときは設定だけに従う
-        NavColumn.Width = new GridLength(navCollapsed ? PaneLayoutRules.NavRailWidth : PaneLayoutRules.NavWidth);
-        NavFull.Visibility = navCollapsed ? Visibility.Collapsed : Visibility.Visible;
-        NavRail.Visibility = navCollapsed ? Visibility.Visible : Visibility.Collapsed;
+        _mode = width > 0 ? PaneLayoutRules.ModeFor(width) : LayoutMode.Wide;   // まだ幅が決まっていない(起動直後)ときは広いとして扱う
 
         var hasTask = VM.CurrentTask != null;
-        var showDetail = PaneLayoutRules.ShowDetail(_detailOpen, hasTask);
-        DetailColumn.Width = new GridLength(showDetail ? PaneLayoutRules.DetailWidth : 0);
-        DetailScroll.Visibility = showDetail ? Visibility.Visible : Visibility.Collapsed;
-        OpenDetailButton.Visibility = PaneLayoutRules.ShowOpenDetailButton(_detailOpen, hasTask) ? Visibility.Visible : Visibility.Collapsed;
+        if (_mode == LayoutMode.Wide) _navOverlayOpen = false;                       // 広いときはオーバーレイを使わない
+        if (_mode != LayoutMode.Narrow || !hasTask) _detailOverlayOpen = false;      // 重ね表示は、狭いときにタスクを選んでいる間だけ
+
+        // ── 左ナビ ──
+        var navInline = PaneLayoutRules.IsNavInlineExpanded(_navCollapsed, _mode);
+        var navOverlay = !navInline && _navOverlayOpen;
+        NavColumn.Width = new GridLength(PaneLayoutRules.NavColumnWidth(_mode, navInline));
+        NavRail.Visibility = PaneLayoutRules.IsNavRailVisible(_mode, navInline) ? Visibility.Visible : Visibility.Collapsed;
+        // 狭いときは左のバーを出さず、ハンバーガーと設定のボタンだけを一覧の上部(見出しの左右)に出す
+        var headerButtons = PaneLayoutRules.ShowNarrowHeaderButtons(_mode) ? Visibility.Visible : Visibility.Collapsed;
+        NarrowMenuButton.Visibility = headerButtons;
+        NarrowSettingsButton.Visibility = headerButtons;
+        NavFull.Visibility = navInline || navOverlay ? Visibility.Visible : Visibility.Collapsed;
+        _navFullBackground ??= NavFull.Background;
+        if (navOverlay)
+        {
+            // レールの上に、全面オーバーレイとして重ねる(背後は暗くして、タップで閉じる)
+            Grid.SetColumnSpan(NavFull, 3);
+            NavFull.HorizontalAlignment = HorizontalAlignment.Left;
+            NavFull.Width = PaneLayoutRules.NavOverlayWidthFor(width);
+            Canvas.SetZIndex(NavFull, 20);
+            NavFull.Background = SolidBackground() ?? _navFullBackground;
+            NavScrim.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            Grid.SetColumnSpan(NavFull, 1);
+            NavFull.HorizontalAlignment = HorizontalAlignment.Stretch;
+            NavFull.Width = double.NaN;
+            Canvas.SetZIndex(NavFull, 0);
+            NavFull.Background = _navFullBackground;
+            NavScrim.Visibility = Visibility.Collapsed;
+        }
+
+        // ── 詳細ペイン ──
+        _detailPlacement = PaneLayoutRules.DetailPlacementFor(_mode, _detailOpen, _detailOverlayOpen, hasTask);
+        _detailBackground ??= DetailScroll.Background;
+        switch (_detailPlacement)
+        {
+            case DetailPlacement.Inline:
+                DetailColumn.Width = new GridLength(PaneLayoutRules.DetailWidth);
+                Grid.SetColumn(DetailScroll, 2);
+                Grid.SetColumnSpan(DetailScroll, 1);
+                Canvas.SetZIndex(DetailScroll, 0);
+                DetailScroll.Background = _detailBackground;
+                DetailScroll.Visibility = Visibility.Visible;
+                break;
+            case DetailPlacement.Overlay:
+                DetailColumn.Width = new GridLength(0);
+                Grid.SetColumn(DetailScroll, 0);
+                Grid.SetColumnSpan(DetailScroll, 3);
+                Canvas.SetZIndex(DetailScroll, 15);
+                DetailScroll.Background = SolidBackground() ?? _detailBackground;
+                DetailScroll.Visibility = Visibility.Visible;
+                break;
+            default:
+                DetailColumn.Width = new GridLength(0);
+                DetailScroll.Visibility = Visibility.Collapsed;
+                break;
+        }
+        var overlay = _detailPlacement == DetailPlacement.Overlay;
+        DetailBackButton.Visibility = overlay ? Visibility.Visible : Visibility.Collapsed;
+        DetailTitleText.Visibility = overlay ? Visibility.Collapsed : Visibility.Visible;
+        DetailCloseButton.Visibility = overlay ? Visibility.Collapsed : Visibility.Visible;
+        OpenDetailButton.Visibility = PaneLayoutRules.ShowOpenDetailButton(_mode, _detailOpen, hasTask) ? Visibility.Visible : Visibility.Collapsed;
+
+        // ── 中央 ──
+        CenterPane.Padding = _mode == LayoutMode.Narrow ? new Thickness(8, 8, 8, 8) : new Thickness(16, 12, 16, 12);
+
         UpdateRailSelection();
     }
 
@@ -60,19 +135,43 @@ public sealed partial class MainWindow
 
     private void NavCollapse_Click(object sender, RoutedEventArgs e)
     {
+        if (_navOverlayOpen)
+        {
+            _navOverlayOpen = false;   // オーバーレイを閉じる(設定は変えない)
+            ApplyPaneLayout();
+            return;
+        }
         _navCollapsed = true;
-        _navForcedOpenWhenNarrow = false;
         ApplyPaneLayout();
         SaveLayout();
     }
 
     private void NavExpand_Click(object sender, RoutedEventArgs e)
     {
-        _navCollapsed = false;
-        // 幅が狭くて自動で折りたたまれていた場合は、幅が戻るまで展開したままにする
-        if (Root.ActualWidth < PaneLayoutRules.AutoCollapseNavBelowWidth) _navForcedOpenWhenNarrow = true;
+        if (_mode == LayoutMode.Wide)
+        {
+            _navCollapsed = false;
+            ApplyPaneLayout();
+            SaveLayout();
+            return;
+        }
+        // 中・狭いときは、並べずに全面オーバーレイとして開く(設定は変えない)
+        _navOverlayOpen = true;
         ApplyPaneLayout();
-        SaveLayout();
+    }
+
+    private void NavScrim_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        _navOverlayOpen = false;
+        ApplyPaneLayout();
+    }
+
+    /// <summary>ビューやセクションを選んだら、オーバーレイの左ナビは閉じる。</summary>
+    private void CloseNavOverlay()
+    {
+        if (!_navOverlayOpen) return;
+        _navOverlayOpen = false;
+        ApplyPaneLayout();
     }
 
     /// <summary>レールのスマートビュー(今日 / 期限切れ / フラグ付き / すべて)。</summary>
@@ -91,20 +190,49 @@ public sealed partial class MainWindow
         SaveLayout();
     }
 
+    /// <summary>狭いとき、全面に重ねた詳細から一覧へ戻る(選択は維持する)。</summary>
+    private void DetailBack_Click(object sender, RoutedEventArgs e)
+    {
+        _detailOverlayOpen = false;
+        ApplyPaneLayout();
+    }
+
     private void OpenDetail_Click(object sender, RoutedEventArgs e) => OpenDetail();
 
+    /// <summary>詳細を開く。狭いときは全面に重ねて表示(保存しない)、それ以外は右のペインを開く(設定を保存)。</summary>
     private void OpenDetail()
     {
+        if (_mode == LayoutMode.Narrow)
+        {
+            _detailOverlayOpen = true;
+            ApplyPaneLayout();
+            return;
+        }
         _detailOpen = true;
         ApplyPaneLayout();
         SaveLayout();
     }
 
-    /// <summary>閉じているとき、一覧の行のダブルクリックで開く(行内のボタン・チェックは除く)。</summary>
+    /// <summary>詳細が表示されていないとき、一覧の行のダブルクリックで開く(行内のボタン・チェックは除く)。</summary>
     private void TaskList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        if (_detailOpen || VM.SelectedTask == null) return;
-        if (e.OriginalSource is DependencyObject source && IsInsideButton(source)) return;
+        if (_detailPlacement != DetailPlacement.Hidden || VM.SelectedTask == null) return;
+        if (e.OriginalSource is not DependencyObject source || RowOf(source) == null || IsInsideButton(source)) return;   // 行以外(余白)では開かない
         OpenDetail();
+    }
+
+    /// <summary>狭いとき、一覧の行をタップすると詳細を全面に重ねて開く(行内のボタン・チェックは除く)。</summary>
+    private void TaskList_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (_mode != LayoutMode.Narrow || VM.SelectedTask == null) return;
+        if (e.OriginalSource is not DependencyObject source || RowOf(source) == null || IsInsideButton(source)) return;   // 行以外(余白)では開かない
+        OpenDetail();
+    }
+
+    /// <summary>かんばんのカードを選んだとき(狭いときは詳細を重ねて開く)。</summary>
+    private void Board_CardSelected(TaskVM task)
+    {
+        VM.SelectedTask = task;
+        if (_mode == LayoutMode.Narrow) OpenDetail();
     }
 }

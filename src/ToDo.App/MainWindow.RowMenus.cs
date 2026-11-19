@@ -107,14 +107,14 @@ public sealed partial class MainWindow
     {
         if (sender is not Button button || BuildRowMenu(button.DataContext) is not { } menu) return;
         _moreWithOpenMenu = button;
-        button.Opacity = 1;
+        SetMoreOpacity(button, 1);
         menu.Closed += (_, _) =>
         {
             if (ReferenceEquals(_moreWithOpenMenu, button)) _moreWithOpenMenu = null;
             // 閉じるとフォーカスが「…」に戻り、その通知が Closed より後に届くことがある。それが済んでから表示を決める
             // (まだ行の上にポインターがあれば表示、なければ隠す)
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-                button.Opacity = ReferenceEquals(RowOf(button), _hoverRow) ? 1 : 0);
+                SetMoreOpacity(button, ReferenceEquals(RowOf(button), _hoverRow) ? 1 : 0));
         };
         menu.ShowAt(button);
     }
@@ -170,9 +170,9 @@ public sealed partial class MainWindow
         if (ReferenceEquals(row, _hoverRow)) return;
         if (_hoverRow != null && FindMoreButton(_hoverRow) is { } old
             && !ReferenceEquals(old, _moreWithOpenMenu) && old.FocusState != FocusState.Keyboard)
-            old.Opacity = 0;
+            SetMoreOpacity(old, 0);
         _hoverRow = row;
-        if (row != null && FindMoreButton(row) is { } button) button.Opacity = 1;
+        if (row != null && FindMoreButton(row) is { } button) SetMoreOpacity(button, 1);
     }
 
     private static bool IsPointerInside(PointerRoutedEventArgs e, FrameworkElement element)
@@ -184,13 +184,23 @@ public sealed partial class MainWindow
     private void More_GotFocus(object sender, RoutedEventArgs e)
     {
         // キーボードで移ったときだけ表示する。メニューを閉じたときのフォーカスの戻り(Programmatic)や、クリック(Pointer)では出さない
-        if (sender is Button { FocusState: FocusState.Keyboard } button) button.Opacity = 1;
+        if (sender is Button { FocusState: FocusState.Keyboard } button) SetMoreOpacity(button, 1);
     }
 
     private void More_LostFocus(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || ReferenceEquals(button, _moreWithOpenMenu)) return;   // メニューを開くとフォーカスが移る
         if (ReferenceEquals(RowOf(button), _hoverRow)) return;                                    // まだ行の上にポインターがある
-        button.Opacity = 0;
+        SetMoreOpacity(button, 0);
+    }
+
+    /// <summary>
+    /// 「…」の表示・非表示。「…」は、項目の右端に重ねて表示する(専用の領域は取らず、項目は幅いっぱいに使う)。
+    /// 重ねた領域(背後の文字をフェードさせる背景 + ボタン)は、ボタンの親の Grid なので、その不透明度で出し入れする。
+    /// </summary>
+    private static void SetMoreOpacity(Button button, double value)
+    {
+        if (button.Parent is UIElement overlay) overlay.Opacity = value;
+        else button.Opacity = value;
     }
 }

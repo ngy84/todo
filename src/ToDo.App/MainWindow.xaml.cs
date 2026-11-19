@@ -25,11 +25,13 @@ public sealed partial class MainWindow : Window
     {
         VM = vm;
         InitializeComponent();
+        ConfigureFadeBrushes();                                          // 「…」のフェードの色(テーマの背景色から)
+        Root.ActualThemeChanged += (_, _) => ConfigureFadeBrushes();
         Title = "ToDo";
         SetWindowIcon();
         // 3 ペイン(260 + 320 + 360 DIP)が収まる最小サイズ。これより狭いとレイアウトが崩れる
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        _minSize = Native.WindowMinSize.Apply(hwnd, 980, 560);
+        _minSize = Native.WindowMinSize.Apply(hwnd, PaneLayoutRules.MinWindowWidth, PaneLayoutRules.MinWindowHeight);   // 最小 360 x 480 DIP(D-023)
         // 既定のウィンドウが狭いと左ナビが自動で折りたたまれるため、通常の幅(1280 x 800 DIP)を確保する
         Native.WindowMinSize.EnsureAtLeast(hwnd, 1280, 800);
         VM.PropertyChanged += VM_PropertyChanged;
@@ -111,9 +113,11 @@ public sealed partial class MainWindow : Window
         {
             case nameof(MainViewModel.SelectedNode):
                 SyncTreeSelection();
+                CloseNavOverlay();
                 break;
             case nameof(MainViewModel.SelectedView):
                 UpdateRailSelection();
+                CloseNavOverlay();
                 // ツリーとスマートビューは排他。VM 側の選択解除をリストへ反映する
                 if (!ReferenceEquals(SmartViewList.SelectedItem, VM.SelectedView))
                 {
@@ -261,6 +265,10 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void ApplyTaskListSource()
     {
+        // 表示元を入れ替える間に起きる選択の変化(下記)は、ユーザーの操作ではないので無視する
+        _applyingListSource = true;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => _applyingListSource = false);
+
         if (VM.ShowGroupedList)
         {
             var groups = VM.Tasks.GroupBy(t => t.SectionId)
@@ -268,7 +276,11 @@ public sealed partial class MainWindow : Window
             _groupedTasks = new CollectionViewSource { IsSourceGrouped = true, Source = groups };
             TaskList.CanReorderItems = false;   // 見出し付きの一覧は並べ替えない
             TaskList.CanDragItems = false;
+            // グループ化したビュー(ICollectionView)は先頭の項目を「現在の項目」に持ち、一覧がそれを自動で選択してしまう。
+            // 選択されたことになると、詳細が閉じているときに「詳細を開く」が出る・詳細が開くため、現在の項目を無しにして同期もしない
+            TaskList.IsSynchronizedWithCurrentItem = false;
             TaskList.ItemsSource = _groupedTasks.View;
+            _groupedTasks.View.MoveCurrentTo(null);
         }
         else if (!ReferenceEquals(TaskList.ItemsSource, VM.Tasks))
         {
@@ -280,8 +292,12 @@ public sealed partial class MainWindow : Window
             TaskList.SelectedItem = VM.SelectedTask;
     }
 
+    // 一覧の表示元を入れ替えている間(ApplyTaskListSource)は true。この間の選択の変化はユーザーの操作ではない
+    private bool _applyingListSource;
+
     private void TaskList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_applyingListSource) return;
         // 一覧から削除・再読込される際は null になるため、ユーザー操作時のみ反映
         if (e.AddedItems.Count > 0 && e.AddedItems[0] is TaskVM t) VM.SelectedTask = t;
     }
@@ -429,7 +445,7 @@ public sealed partial class MainWindow : Window
     {
         VM.TasksReloaded += RebuildBoard;
         VM.TasksReloaded += ApplyTaskListSource;
-        Board.CardSelected += t => VM.SelectedTask = t;
+        Board.CardSelected += Board_CardSelected;
         Board.CardMoved += async (taskId, statusId, before) =>
             await Safe(() => VM.MoveKanbanAsync(taskId, statusId, before));
         Board.CardFlagClicked += async t => await Safe(() => VM.ToggleFlagAsync(t));
@@ -635,8 +651,11 @@ public sealed partial class MainWindow : Window
 
     // ───────── 設定 ─────────
 
-    private async void SettingsButton_Click(object sender, RoutedEventArgs e) =>
+    private async void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        CloseNavOverlay();   // オーバーレイの左ナビから開いた場合は、ダイアログの前に閉じる
         await SettingsDialog.ShowAsync(this, Root.XamlRoot);
+    }
 
     /// <summary>通知の「開く」で絞り込みを内部的に解除したとき、入力欄を初期状態へ戻す。</summary>
     private void VM_FiltersReset()

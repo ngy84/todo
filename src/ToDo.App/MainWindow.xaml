@@ -8,11 +8,36 @@
     Title="ToDo">
 
     <Grid x:Name="Root">
+        <Grid.Resources>
+            <!-- 「…」の背後の文字をフェードさせるグラデーション。実際の行の背景は「ウィンドウ背景 + (左ペインは)レイヤー色 + ホバーの強調色」の重なりなので、
+                 同じ層を重ねる。色(左は同じ色味で透明、右は不透明側の色)は、テーマのリソースから実行時に設定する(MainWindow.Fade.cs)。
+                 ここの色はダミー。透明側を #00000000 にすると補間の途中で黒ずむため、XAML では色を決めない -->
+            <LinearGradientBrush x:Key="FadeBaseBrush" StartPoint="0,0" EndPoint="1,0">
+                <GradientStop Offset="0" Color="#00FFFFFF" />
+                <GradientStop Offset="0.55" Color="#FFFFFFFF" />
+                <GradientStop Offset="1" Color="#FFFFFFFF" />
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="FadeLayerBrush" StartPoint="0,0" EndPoint="1,0">
+                <GradientStop Offset="0" Color="#00FFFFFF" />
+                <GradientStop Offset="0.55" Color="#80FFFFFF" />
+                <GradientStop Offset="1" Color="#80FFFFFF" />
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="FadeHoverBrush" StartPoint="0,0" EndPoint="1,0">
+                <GradientStop Offset="0" Color="#00000000" />
+                <GradientStop Offset="0.55" Color="#09000000" />
+                <GradientStop Offset="1" Color="#09000000" />
+            </LinearGradientBrush>
+            <!-- 「…」ボタンの背景(行の上に薄い角丸の背景) -->
+            <SolidColorBrush x:Key="MoreRestBrush" Color="#1A000000" />        </Grid.Resources>
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="NavColumn" Width="260" />
-            <ColumnDefinition Width="*" MinWidth="320" />
+            <ColumnDefinition Width="*" MinWidth="240" />
             <ColumnDefinition x:Name="DetailColumn" Width="360" />
         </Grid.ColumnDefinitions>
+
+        <!-- 左ナビを全面オーバーレイで開いているとき、背後を暗くする(タップで閉じる)。幅が狭いときだけ使う -->
+        <Rectangle x:Name="NavScrim" Grid.ColumnSpan="3" Fill="#66000000" Visibility="Collapsed"
+                   Canvas.ZIndex="10" Tapped="NavScrim_Tapped" />
 
         <!-- 左ペイン: スマートビュー / タグ / グループ・セクション -->
         <Grid x:Name="NavFull" Grid.Column="0" Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="8" RowSpacing="4">
@@ -70,10 +95,14 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="{x:Bind Display}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                <TextBlock Grid.ColumnSpan="2" Text="{x:Bind Display}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                            ToolTipService.ToolTip="{x:Bind Display}" />
-                                <Button x:Name="MoreButton" Grid.Column="1" Content="…" Opacity="0" MinWidth="0" MinHeight="28" Padding="8,0"
-                                    Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+                                <Grid Grid.ColumnSpan="2" HorizontalAlignment="Right" Opacity="0">
+                                <Rectangle Width="52" HorizontalAlignment="Right" IsHitTestVisible="False" Fill="{StaticResource FadeBaseBrush}" />
+                                <Rectangle Width="52" HorizontalAlignment="Right" IsHitTestVisible="False" Fill="{StaticResource FadeLayerBrush}" />
+                                <Rectangle Width="52" HorizontalAlignment="Right" IsHitTestVisible="False" Fill="{StaticResource FadeHoverBrush}" />
+                                <Button x:Name="MoreButton" Content="…" HorizontalAlignment="Right" Width="28" Height="28" MinWidth="0" MinHeight="0" Padding="0"
+                                    Background="{StaticResource MoreRestBrush}" BorderThickness="0" VerticalAlignment="Center"
                                     Click="RowMore_Click" GotFocus="More_GotFocus" LostFocus="More_LostFocus"
                                     AutomationProperties.Name="メニュー">
                                     <Button.Resources>
@@ -91,6 +120,7 @@
                                         </ResourceDictionary>
                                     </Button.Resources>
                                 </Button>
+                            </Grid>
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
@@ -121,10 +151,14 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                <TextBlock Grid.ColumnSpan="2" Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis"
                                            VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}" />
-                                <Button x:Name="MoreButton" Grid.Column="1" Content="…" Opacity="0" MinWidth="0" MinHeight="28" Padding="8,0"
-                                    Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+                                <Grid Grid.ColumnSpan="2" HorizontalAlignment="Right" Opacity="0">
+                                <Rectangle Width="52" HorizontalAlignment="Right" IsHitTestVisible="False" Fill="{StaticResource FadeBaseBrush}" />
+                                <Rectangle Width="52" HorizontalAlignment="Right" IsHitTestVisible="False" Fill="{StaticResource FadeLayerBrush}" />
+                                <Rectangle Width="52" HorizontalAlignment="Right" IsHitTestVisible="False" Fill="{StaticResource FadeHoverBrush}" />
+                                <Button x:Name="MoreButton" Content="…" HorizontalAlignment="Right" Width="28" Height="28" MinWidth="0" MinHeight="0" Padding="0"
+                                    Background="{StaticResource MoreRestBrush}" BorderThickness="0" VerticalAlignment="Center"
                                     Click="RowMore_Click" GotFocus="More_GotFocus" LostFocus="More_LostFocus"
                                     AutomationProperties.Name="メニュー">
                                     <Button.Resources>
@@ -142,6 +176,7 @@
                                         </ResourceDictionary>
                                     </Button.Resources>
                                 </Button>
+                            </Grid>
                             </Grid>
                         </TreeViewItem>
                     </DataTemplate>
@@ -190,7 +225,7 @@
             </Button>
         </Grid>
         <!-- 中央: タスク一覧 -->
-        <Grid Grid.Column="1" Padding="16,12" RowSpacing="8">
+        <Grid x:Name="CenterPane" Grid.Column="1" Padding="16,12" RowSpacing="8">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -199,10 +234,31 @@
             </Grid.RowDefinitions>
             <!-- 見出し(1 行目)とツールバー(2 行目)を分ける。幅が狭くても見出しが縦に折り返さない -->
             <StackPanel Spacing="6">
-                <TextBlock x:Name="SectionTitle" Text="{x:Bind VM.HeaderText, Mode=OneWay}"
-                           Style="{StaticResource TitleTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                           ToolTipService.ToolTip="{x:Bind VM.HeaderText, Mode=OneWay}" />
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <!-- 狭い幅(< 700 DIP)では左のバーを出さず、ハンバーガー(左ナビを開く)と設定のボタンだけを見出しの左右に出す(D-023) -->
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="NarrowMenuButton" Visibility="Collapsed" Width="40" Height="40" Padding="0"
+                            Click="NavExpand_Click" AutomationProperties.Name="ナビゲーションを開く"
+                            ToolTipService.ToolTip="ナビゲーションを開く">
+                        <FontIcon Glyph="&#xE700;" FontSize="16" />
+                    </Button>
+                    <TextBlock x:Name="SectionTitle" Grid.Column="1" Text="{x:Bind VM.HeaderText, Mode=OneWay}"
+                               Style="{StaticResource TitleTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind VM.HeaderText, Mode=OneWay}" />
+                    <Button x:Name="NarrowSettingsButton" Grid.Column="2" Visibility="Collapsed" Width="40" Height="40" Padding="0"
+                            Click="SettingsButton_Click" AutomationProperties.Name="設定(狭い幅)"
+                            ToolTipService.ToolTip="設定">
+                        <FontIcon Glyph="&#xE713;" FontSize="16" />
+                    </Button>
+                </Grid>
+                <!-- 狭い幅ではボタンが収まらないため、横にスクロールできるようにする(広いときは右寄せのまま) -->
+                <ScrollViewer HorizontalAlignment="Right" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
+                              VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                <StackPanel Orientation="Horizontal" Spacing="8">
                     <!-- 「セクション別」: 一覧(グループ選択時)は見出し、かんばんはレーン。状態は共有(D-023) -->
                     <ToggleButton x:Name="SectionToggle" Content="セクション別" IsChecked="{x:Bind VM.GroupBySection, Mode=TwoWay}"
                                   Visibility="{x:Bind VM.ShowSectionToggle, Mode=OneWay}"
@@ -216,6 +272,7 @@
                             AutomationProperties.Name="詳細を開く" />
                     <ToggleButton x:Name="HideDoneToggle" Content="完了を隠す" Click="HideDoneToggle_Click" />
                 </StackPanel>
+                </ScrollViewer>
             </StackPanel>
             <TextBox x:Name="SearchBox" Grid.Row="1" PlaceholderText="検索(タイトル・メモ・サブタスク・タグ)"
                      TextChanged="SearchBox_TextChanged" AutomationProperties.Name="検索" />
@@ -224,7 +281,7 @@
                      KeyDown="QuickAddBox_KeyDown" AutomationProperties.Name="タスクを追加" />
             <local:KanbanBoard x:Name="Board" Grid.Row="3" Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" />
             <ListView x:Name="TaskList" Grid.Row="3" ItemsSource="{x:Bind VM.Tasks}" Visibility="{x:Bind VM.ShowList, Mode=OneWay}"
-                      KeyDown="TaskList_KeyDown" DoubleTapped="TaskList_DoubleTapped" AutomationProperties.Name="タスク一覧"
+                      KeyDown="TaskList_KeyDown" DoubleTapped="TaskList_DoubleTapped" Tapped="TaskList_Tapped" AutomationProperties.Name="タスク一覧"
                       ContextRequested="List_ContextRequested" PointerMoved="List_PointerMoved" PointerExited="List_PointerExited"
                       SelectionMode="Single" SelectionChanged="TaskList_SelectionChanged"
                       CanReorderItems="True" CanDragItems="True" AllowDrop="True"
@@ -235,7 +292,7 @@
                         <GroupStyle.HeaderTemplate>
                             <DataTemplate x:DataType="vm:TaskGroup">
                                 <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}"
-                                           Margin="4,10,0,2" AutomationProperties.Name="{x:Bind Title}" />
+                                           Margin="4,10,0,2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" AutomationProperties.Name="{x:Bind Title}" />
                             </DataTemplate>
                         </GroupStyle.HeaderTemplate>
                     </GroupStyle>
@@ -248,10 +305,6 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <CheckBox Tag="{x:Bind}" IsChecked="{x:Bind IsDone, Mode=OneWay}"
                                       Click="TaskCheck_Click" MinWidth="0" AutomationProperties.Name="完了" />
@@ -259,28 +312,33 @@
                                     Opacity="{x:Bind FlagOpacity, Mode=OneWay}" Click="TaskFlag_Click"
                                     Background="Transparent" BorderThickness="0" Padding="6,2"
                                     AutomationProperties.Name="フラグ" />
-                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <!-- タイトル列。StackPanel だと子要素が列の幅を超えて配置され、右隣の期限と重なるため、Grid で列の幅に収める -->
+                            <Grid Grid.Column="2" VerticalAlignment="Center">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
                                 <TextBlock Text="{x:Bind Title, Mode=OneWay}"
                                            TextDecorations="{x:Bind TitleDecorations, Mode=OneWay}"
                                            Opacity="{x:Bind TitleOpacity, Mode=OneWay}"
-                                           TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{x:Bind SubText, Mode=OneWay}" Visibility="{x:Bind HasSubText, Mode=OneWay}"
-                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                           ToolTipService.ToolTip="{x:Bind Title, Mode=OneWay}" />
+                                <!-- 2 行目: セクション → 期限 → ステータス → タグ・通知・添付(期限切れは赤)。
+                                     右の列に置くと、狭い幅でタイトルに重なるため、タイトルの下にまとめる(D-023)。
+                                     CaptionTextBlockStyle は既定で折り返す(TextWrapping=Wrap)ため、NoWrap を明示し、
+                                     1 行で省略表示にする(全文はツールチップ) -->
+                                <TextBlock Grid.Row="1" Style="{StaticResource CaptionTextBlockStyle}"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                           TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                            <TextBlock Grid.Column="3" Text="{x:Bind DueText, Mode=OneWay}" VerticalAlignment="Center"
-                                       Visibility="{x:Bind ShowDue, Mode=OneWay}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Grid.Column="3" Text="{x:Bind DueText, Mode=OneWay}" VerticalAlignment="Center"
-                                       Visibility="{x:Bind ShowOverdue, Mode=OneWay}"
-                                       Foreground="#D13438" FontWeight="SemiBold" ToolTipService.ToolTip="期限切れ" />
-                            <TextBlock Grid.Column="4" Text="{x:Bind Progress, Mode=OneWay}" VerticalAlignment="Center"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Grid.Column="5" Text="{x:Bind StatusName, Mode=OneWay}" VerticalAlignment="Center"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <Button x:Name="MoreButton" Grid.Column="6" Content="…" Opacity="0" MinWidth="0" MinHeight="28" Padding="8,0"
-                                    Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+                                           Visibility="{x:Bind HasLine, Mode=OneWay}"
+                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxLines="1"
+                                           ToolTipService.ToolTip="{x:Bind LineFull, Mode=OneWay}">
+                                    <Run Text="{x:Bind LineLocation, Mode=OneWay}" /><Run Text="{x:Bind LineDue, Mode=OneWay}" /><Run Text="{x:Bind LineOverdue, Mode=OneWay}" Foreground="#D13438" FontWeight="SemiBold" /><Run Text="{x:Bind LineStatusLead, Mode=OneWay}" /><Run Text="{x:Bind LineStatusDot, Mode=OneWay}" Foreground="{x:Bind StatusBrush, Mode=OneWay}" /><Run Text="{x:Bind LineStatus, Mode=OneWay}" /><Run Text="{x:Bind LineRest, Mode=OneWay}" />
+                                </TextBlock>                            </Grid>
+                            <Grid Grid.Column="2" HorizontalAlignment="Right" Opacity="0">
+                                <Rectangle Width="52" HorizontalAlignment="Right" IsHitTestVisible="False" Fill="{StaticResource FadeBaseBrush}" />
+                                <Rectangle Width="52" HorizontalAlignment="Right" IsHitTestVisible="False" Fill="{StaticResource FadeHoverBrush}" />
+                                <Button x:Name="MoreButton" Content="…" HorizontalAlignment="Right" Width="28" Height="28" MinWidth="0" MinHeight="0" Padding="0"
+                                    Background="{StaticResource MoreRestBrush}" BorderThickness="0" VerticalAlignment="Center"
                                     Click="RowMore_Click" GotFocus="More_GotFocus" LostFocus="More_LostFocus"
                                     AutomationProperties.Name="メニュー">
                                     <Button.Resources>
@@ -298,6 +356,7 @@
                                         </ResourceDictionary>
                                     </Button.Resources>
                                 </Button>
+                            </Grid>
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>
@@ -309,7 +368,9 @@
                       AllowDrop="True" DragOver="Detail_DragOver" Drop="Detail_Drop">
             <StackPanel x:Name="DetailPanel" Padding="16" Spacing="12" Visibility="Collapsed">
                 <Grid>
-                    <TextBlock Text="詳細" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="DetailTitleText" Text="詳細" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                    <Button x:Name="DetailBackButton" Content="← 戻る" Visibility="Collapsed" HorizontalAlignment="Left"
+                            Click="DetailBack_Click" AutomationProperties.Name="一覧へ戻る" />
                     <Button x:Name="DetailCloseButton" Content="✕" HorizontalAlignment="Right" Padding="8,2"
                             Background="Transparent" BorderThickness="0" Click="DetailClose_Click"
                             AutomationProperties.Name="詳細を閉じる" ToolTipService.ToolTip="詳細を閉じる" />
@@ -471,7 +532,7 @@
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <TextBlock Text="{x:Bind FileName}" TextTrimming="CharacterEllipsis"
                                                    ToolTipService.ToolTip="{x:Bind FileName}" />
-                                        <TextBlock Text="{x:Bind SizeText}" Style="{StaticResource CaptionTextBlockStyle}"
+                                        <TextBlock Text="{x:Bind SizeText}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                     <Button Grid.Column="2" Content="…" Background="Transparent" BorderThickness="0"

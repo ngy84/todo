@@ -1,0 +1,50 @@
+namespace ToDo.Core;
+
+/// <summary>
+/// タスク一覧の行の 2 行目(タイトルの下)の組み立て結果。区切りの空白は、前に何かある要素の先頭に含めてある
+/// (空の要素は何も出さない)ので、各要素をそのまま順に並べれば、余分な区切りのない 1 行になる。
+/// </summary>
+/// <param name="Location">所属(グループ / セクション)。</param>
+/// <param name="Due">期限(期限切れでないとき)。</param>
+/// <param name="Overdue">期限(期限切れのとき。強調表示するため別の要素にしてある)。<paramref name="Due"/> とどちらか一方だけが入る。</param>
+/// <param name="StatusLead">ステータスの前の区切り(前に何かあるときだけ)。区切りとステータスの間に色丸を入れるため、ステータス本文と分けてある。</param>
+/// <param name="Status">ステータス(サブタスクがあれば進捗を続ける)。区切りは含まない。</param>
+/// <param name="Rest">タグ・通知日時・添付。</param>
+/// <param name="Full">全文(ツールチップ用。各要素を区切りでつなげたもの)。</param>
+public sealed record TaskSubLine(string Location, string Due, string Overdue, string StatusLead, string Status, string Rest, string Full)
+{
+    public bool IsEmpty => Full.Length == 0;
+}
+
+/// <summary>タスク一覧の行の 2 行目を、「セクション → 期限 → ステータス → タグ・通知・添付」の順に組み立てる(D-023)。</summary>
+public static class TaskSubLineRules
+{
+    public const string Separator = "   ";
+
+    public static TaskSubLine Compose(string location, string due, bool overdue, string status, string progress,
+        string tags, string notify, string attach)
+    {
+        var statusText = string.Join(" ", new[] { status, progress }.Where(s => !string.IsNullOrEmpty(s)));
+        var rest = string.Join(Separator, new[] { tags, notify, attach }.Where(s => !string.IsNullOrEmpty(s)));
+
+        // 先頭の要素以外には、区切りを前置する
+        var slots = new[] { location ?? "", due ?? "", statusText, rest };
+        var withSeparator = new string[slots.Length];
+        var any = false;
+        for (var i = 0; i < slots.Length; i++)
+        {
+            withSeparator[i] = slots[i].Length == 0 ? "" : (any ? Separator : "") + slots[i];
+            any |= slots[i].Length > 0;
+        }
+
+        var full = string.Join(Separator, slots.Where(s => s.Length > 0));
+        return new TaskSubLine(
+            Location: withSeparator[0],
+            Due: overdue ? "" : withSeparator[1],
+            Overdue: overdue ? withSeparator[1] : "",
+            StatusLead: statusText.Length > 0 && withSeparator[2].Length > statusText.Length ? Separator : "",
+            Status: statusText,
+            Rest: withSeparator[3],
+            Full: full);
+    }
+}

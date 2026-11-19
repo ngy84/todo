@@ -66,8 +66,8 @@ try {
     # ── 狭い幅 ──
     $w = Get-Root; $t = $w.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
     $r = $w.Current.BoundingRectangle
-    $t.Resize(1000, [double]$r.Height); Start-Sleep -Milliseconds 1000
-    Check "V-080r" (Rail-Visible) "ウィンドウ幅が狭い(< 1100)と、左ナビは自動でレールになる"
+    $t.Resize(800, [double]$r.Height); Start-Sleep -Milliseconds 1000
+    Check "V-080r" (Rail-Visible) "ウィンドウ幅が中(< 900)だと、左ナビはレールになる"
     Invoke-El (Find-El -Name "ナビゲーションを展開" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 700
     Check "V-080s" (Nav-Full-Visible) "狭くても、ユーザーが展開すると展開したままになる"
     $t.Resize(1400, [double]$r.Height); Start-Sleep -Milliseconds 1000

@@ -17,7 +17,7 @@ try {
 
     # ── グループを選択 ──
     $g1 = Find-TreeItem "G1"; Click-El $g1; Start-Sleep -Milliseconds 1200
-    Check "V-049a" ((Header-Text) -like "G1*すべてのセクション*") "グループを選択すると見出しに「(すべてのセクション)」: $(Header-Text)"
+    Check "V-049a" ((Header-Text) -eq "G1") "グループを選択すると、見出しはグループ名だけ(「(すべてのセクション)」は付けない): $(Header-Text)"
     $titles = @(Task-Titles)
     Check "V-049b" (($titles -contains "U1") -and ($titles -contains "W1") -and ($titles -contains "W2") -and ($titles -notcontains "OTHER")) "配下の全セクションのタスクが表示され、他グループは含まれない: $($titles -join ',')"
     $h1 = Find-El -Name "未分類 (1)" -Timeout 2; $h2 = Find-El -Name "仕事 (2)" -Timeout 2

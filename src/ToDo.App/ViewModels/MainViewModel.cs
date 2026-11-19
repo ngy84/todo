@@ -204,7 +204,7 @@ public partial class MainViewModel : ObservableObject
             var g = Nodes.FirstOrDefault(x => x.Id == s.GroupId);
             return g == null ? s.Name : $"{g.Name} / {s.Name}";
         }
-        if (SelectedNode is { IsGroup: true } grp) return grp.Name + "(すべてのセクション)";
+        if (SelectedNode is { IsGroup: true } grp) return grp.Name;
         return HasFilter ? "検索結果" : HeaderEmpty;
     }
 

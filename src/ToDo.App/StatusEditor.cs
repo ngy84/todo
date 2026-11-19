@@ -178,7 +178,7 @@ public static class StatusEditor
         addButton.Click += async (_, _) => await Add();
         addName.KeyDown += async (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) await Add(); };
 
-        var content = new StackPanel { Spacing = 10, MinWidth = 520 };
+        var content = new StackPanel { Spacing = 10 };   // 幅は固定しない(最小 360 DIP のウィンドウに収める)
         content.Children.Add(hint);
         content.Children.Add(error);
         content.Children.Add(new ScrollViewer { Content = rows, MaxHeight = 340, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
@@ -187,7 +187,8 @@ public static class StatusEditor
         await Refresh();
         await new ContentDialog
         {
-            Title = "ステータスの管理", Content = content, CloseButtonText = "閉じる", XamlRoot = xamlRoot,
+            Title = "ステータスの管理", CloseButtonText = "閉じる", XamlRoot = xamlRoot,
+            Content = new ScrollViewer { Content = content, MaxHeight = DialogLayout.MaxContentHeight(xamlRoot, 560), VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
         }.ShowAsync();
     }
 

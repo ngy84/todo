@@ -172,7 +172,7 @@ public static class RecurrenceEditor
         basis.SelectionChanged += (_, _) => Refresh();
 
         // ── レイアウト ──
-        var content = new StackPanel { Spacing = 12, MinWidth = 460 };
+        var content = new StackPanel { Spacing = 12 };   // 幅は固定しない(最小 360 DIP のウィンドウに収める)
         content.Children.Add(new TextBlock
         {
             Text = $"基準となる期限: {due.ToString("yyyy/M/d(ddd)", Ja)}。完了すると次回のタスクが自動で作られます。",
@@ -205,7 +205,7 @@ public static class RecurrenceEditor
         var dlg = new ContentDialog
         {
             Title = "繰り返しの設定",
-            Content = new ScrollViewer { Content = content, MaxHeight = 560, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+            Content = new ScrollViewer { Content = content, MaxHeight = DialogLayout.MaxContentHeight(xamlRoot, 560), VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
             PrimaryButtonText = "保存",
             SecondaryButtonText = current != null ? "繰り返しを解除" : "",
             CloseButtonText = "キャンセル",

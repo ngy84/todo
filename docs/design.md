@@ -155,3 +155,9 @@ AppSetting(key, value)
 
 ## v0.7.11 の追加(M9 9-4)
 - App: `MainWindow.RowMenus`(行メニューの定義・右クリック/キーボード/「…」からの表示・「…」の表示制御)、行テンプレート(タスク・ツリー・タグ)に `MoreButton`(Opacity 0 → ホバー/フォーカス/選択で 1)、`TaskVM.IsFlagged`。
+
+## v0.7.12 の追加(M9 9-5)
+- Core: `PaneLayoutRules` を段階(`LayoutMode`: 広い/中/狭い)と詳細の表示(`DetailPlacement`: なし/右のペイン/全面に重ねる)の規則に作り直した(最小サイズ 360 x 480、しきい値 700・900)。
+- App: `MainWindow.Layout`(`ApplyPaneLayout` が段階に応じて列幅・オーバーレイ・ボタンを切り替える)、`DialogLayout`(ダイアログの高さをウィンドウに収める)、ツールバーの `ScrollViewer`、`NavScrim`(左ナビのオーバーレイの背景)、`DetailBackButton`。最小サイズは `PaneLayoutRules.MinWindowWidth` / `MinWindowHeight`。
+- v0.7.12(修正): 一覧の行の 2 行目は TaskSubLineRules(Core)で組み立て、TaskVM.Line* を Run で並べる。行の右の列(期限・進捗・ステータス)は廃止。
+- v0.7.12(修正): 行の「…」は項目の右端に重ねる(MoreButton とフェードの矩形を 1 つの Grid にまとめ、その不透明度で出し入れ)。2 行目に期限のアイコン(📅)とステータスの色丸(TaskVM.StatusBrush)。

@@ -311,6 +311,94 @@ public sealed class TodoServiceM2Tests : IDisposable
         Assert.Equal("keep", Assert.Single((await _svc.GetTaskAsync(t2.Id))!.Tags).Name);
         Assert.Equal(new[] { keep.Id }, (await _svc.GetTagUsageAsync()).Keys.ToArray());
     }
+    // ───────── グループ単位の一覧・グループ上からの追加(v0.7.6 / M8 8-3) ─────────
+
+    [Fact]
+    public async Task GroupList_ReturnsAllSections_OrderedBySectionThenTask_AndExcludesOtherGroups()
+    {
+        var g = await _svc.CreateGroupAsync("G");
+        var s1 = g.Sections.Single();
+        var s2 = await _svc.CreateSectionAsync(g.Id, "二つ目");
+        var other = (await _svc.CreateGroupAsync("他")).Sections.Single();
+
+        await _svc.CreateTaskAsync(s2.Id, "s2-a");
+        await _svc.CreateTaskAsync(s1.Id, "s1-a");
+        await _svc.CreateTaskAsync(s2.Id, "s2-b");
+        await _svc.CreateTaskAsync(s1.Id, "s1-b");
+        await _svc.CreateTaskAsync(other.Id, "other");
+
+        var list = await _svc.QueryTasksAsync(new TaskFilter { GroupId = g.Id });
+        Assert.Equal(new[] { "s1-a", "s1-b", "s2-a", "s2-b" }, list.Select(t => t.Title));
+        Assert.All(list, t => Assert.NotNull(t.Section));
+    }
+
+    [Fact]
+    public async Task GroupList_FollowsSectionOrder_WhenSectionsAreReordered()
+    {
+        var g = await _svc.CreateGroupAsync("G");
+        var s1 = g.Sections.Single();
+        var s2 = await _svc.CreateSectionAsync(g.Id, "二つ目");
+        await _svc.CreateTaskAsync(s1.Id, "first");
+        await _svc.CreateTaskAsync(s2.Id, "second");
+        await _svc.ReorderSectionsAsync(g.Id, new[] { s2.Id, s1.Id });
+
+        var list = await _svc.QueryTasksAsync(new TaskFilter { GroupId = g.Id });
+        Assert.Equal(new[] { "second", "first" }, list.Select(t => t.Title));
+    }
+
+    [Fact]
+    public async Task GroupList_HonorsHideDoneAndKeyword()
+    {
+        var g = await _svc.CreateGroupAsync("G");
+        var s = g.Sections.Single();
+        var a = await _svc.CreateTaskAsync(s.Id, "apple");
+        await _svc.CreateTaskAsync(s.Id, "banana");
+        await _svc.CompleteTaskAsync(a.Id);
+
+        Assert.Single(await _svc.QueryTasksAsync(new TaskFilter { GroupId = g.Id, HideDone = true }));
+        Assert.Equal("banana", (await _svc.QueryTasksAsync(new TaskFilter { GroupId = g.Id, Keyword = "ban" })).Single().Title);
+    }
+
+    [Fact]
+    public async Task DefaultSection_ReturnsTheExistingUncategorizedSection_WithoutCreatingOne()
+    {
+        var g = await _svc.CreateGroupAsync("G");
+        var section = await _svc.GetOrCreateDefaultSectionAsync(g.Id);
+        Assert.Equal(g.Sections.Single().Id, section.Id);
+        Assert.Equal("未分類", section.Name);
+        Assert.Single((await _svc.GetGroupsAsync()).Single().Sections);
+    }
+
+    [Fact]
+    public async Task DefaultSection_IsCreatedAtTheEnd_WhenTheGroupHasNone()
+    {
+        var g = await _svc.CreateGroupAsync("G");
+        var first = g.Sections.Single();
+        await _svc.RenameSectionAsync(first.Id, "仕事");
+        await _svc.CreateSectionAsync(g.Id, "家庭");
+
+        var created = await _svc.GetOrCreateDefaultSectionAsync(g.Id);
+        Assert.Equal("未分類", created.Name);
+        var sections = (await _svc.GetGroupsAsync()).Single().Sections;
+        Assert.Equal(new[] { "仕事", "家庭", "未分類" }, sections.Select(s => s.Name));
+
+        // 2 回目は作らず、同じものを返す
+        Assert.Equal(created.Id, (await _svc.GetOrCreateDefaultSectionAsync(g.Id)).Id);
+        Assert.Equal(3, (await _svc.GetGroupsAsync()).Single().Sections.Count);
+    }
+
+    [Fact]
+    public async Task DefaultSection_PicksTheFirstWhenThereAreSeveral()
+    {
+        var g = await _svc.CreateGroupAsync("G");
+        await _svc.CreateSectionAsync(g.Id, "未分類");
+        var section = await _svc.GetOrCreateDefaultSectionAsync(g.Id);
+        Assert.Equal(g.Sections.Single().Id, section.Id);
+    }
+
+    [Fact]
+    public async Task DefaultSection_UnknownGroup_Throws() =>
+        await Assert.ThrowsAsync<TodoRuleException>(() => _svc.GetOrCreateDefaultSectionAsync(Guid.NewGuid()));
     [Fact]
     public async Task Tags_AreSharedAcrossGroups_AndFilterAnyAll()
     {

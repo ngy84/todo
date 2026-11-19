@@ -150,6 +150,10 @@ public partial class TodoService
         if (filter.OrderForKanban)
             return tasks.OrderBy(t => t.KanbanOrder).ThenBy(t => t.Section!.SortOrder).ThenBy(t => t.SortOrder).ToList();
 
+        // グループ単位の一覧: セクションの並び順 → セクション内の並び順
+        if (filter.GroupId != null)
+            return tasks.OrderBy(t => t.Section!.SortOrder).ThenBy(t => t.SortOrder).ToList();
+
         return tasks
             .OrderBy(t => t.DueDate == null)
             .ThenBy(t => t.DueDate)

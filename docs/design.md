@@ -185,3 +185,7 @@ AppSetting(key, value)
 - Core: `TagListRules`(左ペインに出すタグの選択: 使用頻度順の上位 + 選択中、検索、全件)、`StartupViewRules`(起動時の画面の決定)。
 - Data: `TodoService.GetTagUsageAsync`(タグごとの使用件数)、`RenameTagAsync`(同名は拒否)。設定キー `SettingKeys.StartupView` / `LastView`(Settings テーブルに保存。マイグレーション不要)。
 - App: `TagVM`、`MainViewModel.TagList`(入れ替え中は `TagListUpdating`/`TagListUpdated` で View が選択状態を保つ)、`RestoreStartupViewAsync`、設定画面の「起動時に開く画面」。
+
+## v0.7.6 の追加(M8 8-3)
+- Data: `QueryTasksAsync` はグループ指定(かんばんでない)のとき、セクション順 → タスク順で返す。`GetOrCreateDefaultSectionAsync`(グループの「未分類」を取得/作成)。設定キー `SettingKeys.GroupListMode`。
+- App: `MainViewModel.CurrentGroupNode` / `IsGroupList` / `ShowGroupedList` / `GroupListGrouped`、`TaskGroup`(見出し付き一覧の 1 セクション)、`MainWindow.ApplyTaskListSource`(一覧の表示元を通常 / グループ化で切替)。

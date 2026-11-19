@@ -49,6 +49,9 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _headerText = HeaderEmpty;
     [ObservableProperty] private bool _canQuickAdd;
     [ObservableProperty] private bool _showLocation;
+
+    /// <summary>グループ選択時の一覧を、セクションの見出しで分けて表示するか(false ならフラット)。D-022。</summary>
+    [ObservableProperty] private bool _groupListGrouped = true;
     [ObservableProperty] private string _tagSearch = "";
     [ObservableProperty] private bool _showAllTags;
     [ObservableProperty] private int _hiddenTagCount;
@@ -60,6 +63,15 @@ public partial class MainViewModel : ObservableObject
     /// <summary>かんばん対象のグループ(グループ/セクション選択中)。スマートビュー選択中は null。</summary>
     public Guid? CurrentGroupId => SelectedView == null && SelectedNode != null ? SelectedNode.GroupId : null;
     public bool CanKanban => CurrentGroupId != null;
+
+    /// <summary>グループ(セクションではなく)を選択しているか。配下の全セクションのタスクを表示する。</summary>
+    public NavNode? CurrentGroupNode => SelectedView == null && SelectedNode is { IsGroup: true } g ? g : null;
+
+    /// <summary>グループ選択中の(かんばんでない)一覧か。</summary>
+    public bool IsGroupList => CurrentGroupNode != null && !ShowKanban;
+    public bool ShowGroupedList => IsGroupList && GroupListGrouped;
+    public string QuickAddPlaceholder => CurrentGroupNode != null
+        ? $"「{StatusRules.DefaultSectionName}」セクションに追加して Enter" : "タスクを追加して Enter";
     public bool ShowKanban => IsKanban && CanKanban;
     public bool ShowList => !ShowKanban;
 
@@ -172,6 +184,7 @@ public partial class MainViewModel : ObservableObject
         }
         else if (SelectedView is { } v) f.View = v.View;
         else if (CurrentSection is { } s) f.SectionId = s.Id;
+        else if (CurrentGroupNode is { } gn) f.GroupId = gn.Id;     // グループ: 配下の全セクション
         else if (HasFilter) f.View = SmartView.All;       // 選択なしでも検索・タグ絞り込みは全体が対象
         else return null;
         return f;
@@ -186,7 +199,7 @@ public partial class MainViewModel : ObservableObject
             var g = Nodes.FirstOrDefault(x => x.Id == s.GroupId);
             return g == null ? s.Name : $"{g.Name} / {s.Name}";
         }
-        if (SelectedNode is { IsGroup: true } grp) return grp.Name + "(セクションを選択してください)";
+        if (SelectedNode is { IsGroup: true } grp) return grp.Name + "(すべてのセクション)";
         return HasFilter ? "検索結果" : HeaderEmpty;
     }
 
@@ -200,7 +213,10 @@ public partial class MainViewModel : ObservableObject
 
         // 横断ビュー(ビュー選択・検索)では各行に所属(グループ / セクション)を表示する。
         // かんばんはセクション別レーンでなければ、カードに所属セクションを表示する
-        var showLocation = ShowKanban ? !KanbanSwimlane : SelectedView != null || CurrentSection == null;
+        // グループの一覧はセクション名だけを表示する(見出し付きなら見出しに出るため行には出さない)
+        var showLocation = ShowKanban ? !KanbanSwimlane
+            : IsGroupList ? !GroupListGrouped
+            : SelectedView != null || CurrentSection == null;
 
         // かんばんの列(ステータス)は一覧と同じタイミングで読み直す
         List<Status>? statuses = null;
@@ -208,12 +224,12 @@ public partial class MainViewModel : ObservableObject
         if (version != _reloadVersion) return;
 
         // 10,000 件でも変更通知を 1 回にまとめて入れ替える
-        Tasks.ReplaceAll(items.Select(t => new TaskVM(t, showLocation, sectionOnly: ShowKanban)).ToList());
+        Tasks.ReplaceAll(items.Select(t => new TaskVM(t, showLocation, sectionOnly: ShowKanban || IsGroupList)).ToList());
         KanbanStatuses.Clear();
         if (statuses != null) foreach (var s in statuses) KanbanStatuses.Add(s);
         ShowLocation = showLocation;
         HeaderText = BuildHeader();
-        CanQuickAdd = CurrentSection != null;
+        CanQuickAdd = CurrentSection != null || CurrentGroupNode != null;
 
         SelectedTask = Tasks.FirstOrDefault(t => t.Id == keep);
         if (SelectedTask == null) await LoadDetailAsync(null);
@@ -228,6 +244,23 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowKanban));
         OnPropertyChanged(nameof(ShowList));
         OnPropertyChanged(nameof(KanbanSections));
+        OnPropertyChanged(nameof(CurrentGroupNode));
+        OnPropertyChanged(nameof(IsGroupList));
+        OnPropertyChanged(nameof(ShowGroupedList));
+        OnPropertyChanged(nameof(QuickAddPlaceholder));
+    }
+
+    partial void OnGroupListGroupedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowGroupedList));
+        if (_startupRestored) _ = SaveGroupListModeAsync(value);
+        _ = ReloadTasksAsync();
+    }
+
+    private async Task SaveGroupListModeAsync(bool grouped)
+    {
+        try { await _svc.SetSettingAsync(SettingKeys.GroupListMode, grouped ? "grouped" : "flat"); }
+        catch (Exception ex) { AppLog.Error("GroupListMode.Save", ex); }
     }
 
     partial void OnIsKanbanChanged(bool value)
@@ -252,18 +285,13 @@ public partial class MainViewModel : ObservableObject
     {
         var mode = StartupViewRules.ParseMode(await _svc.GetSettingAsync(SettingKeys.StartupView, "last"));
         var last = await _svc.GetSettingAsync(SettingKeys.LastView, "");
+        GroupListGrouped = await _svc.GetSettingAsync(SettingKeys.GroupListMode, "grouped") != "flat";
         var target = StartupViewRules.Resolve(mode, last, id => FindNode(id) != null);
 
         if (target.NodeId is { } nodeId && FindNode(nodeId) is { } node)
         {
-            // グループを開いていた場合は、最初のセクションを開く(グループ全体の表示は 8-3 で対応)
-            var section = node.IsGroup ? node.Children.FirstOrDefault() : node;
-            if (section != null)
-            {
-                Nodes.First(g => g.Id == section.GroupId).IsExpanded = true;
-                SelectedNode = section;
-            }
-            else SelectedView = SmartViews.First(v => v.View == SmartView.Today);
+            Nodes.First(g => g.Id == node.GroupId).IsExpanded = true;
+            SelectedNode = node;
         }
         else SelectedView = SmartViews.First(v => v.View == (target.View ?? SmartView.Today));
 
@@ -449,8 +477,17 @@ public partial class MainViewModel : ObservableObject
 
     public async Task AddTaskAsync(string title)
     {
-        if (CurrentSection is not { } sec) return;
-        var t = await _svc.CreateTaskAsync(sec.Id, title);
+        Guid sectionId;
+        if (CurrentSection is { } sec) sectionId = sec.Id;
+        else if (CurrentGroupNode is { } group)
+        {
+            // グループ上から追加したタスクは「未分類」セクションへ(無ければ作る。D-022)
+            var uncategorized = await _svc.GetOrCreateDefaultSectionAsync(group.Id);
+            if (!group.Children.Any(c => c.Id == uncategorized.Id)) await LoadAsync();   // 新しいセクションをツリーへ反映
+            sectionId = uncategorized.Id;
+        }
+        else return;
+        var t = await _svc.CreateTaskAsync(sectionId, title);
         await ReloadTasksAsync();
         SelectedTask = Tasks.FirstOrDefault(x => x.Id == t.Id);
     }

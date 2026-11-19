@@ -97,4 +97,7 @@ public static class SettingKeys
 
     /// <summary>最後に開いていた画面("view:Today" / "node:<GUID>")。</summary>
     public const string LastView = "last_view";
+
+    /// <summary>グループ選択時の一覧の表示形式(grouped = セクション見出し付き / flat)。既定は grouped(D-022)。</summary>
+    public const string GroupListMode = "group_list_mode";
 }

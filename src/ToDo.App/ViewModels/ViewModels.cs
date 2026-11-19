@@ -236,3 +236,14 @@ public sealed class TagVM
     /// <summary>一覧に表示する文字列(使用件数つき)。</summary>
     public string Display => $"{Tag.Name} ({Count})";
 }
+
+/// <summary>グループ選択時の「セクション見出し付き」一覧の 1 セクション分。</summary>
+public sealed class TaskGroup : List<TaskVM>
+{
+    public TaskGroup(string sectionName, IEnumerable<TaskVM> tasks) : base(tasks) => SectionName = sectionName;
+
+    public string SectionName { get; }
+
+    /// <summary>見出し(セクション名と件数)。</summary>
+    public string Title => $"{SectionName} ({Count})";
+}

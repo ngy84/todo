@@ -62,6 +62,23 @@ public partial class TodoService
         return group;
     }
 
+    /// <summary>
+    /// グループの「未分類」セクションを返す。無ければ末尾に作成する(グループ上からタスクを追加するときの追加先。D-022)。
+    /// 同名のセクションが複数あれば、並び順が先頭のもの。
+    /// </summary>
+    public async Task<Section> GetOrCreateDefaultSectionAsync(Guid groupId)
+    {
+        await using (var db = await _factory.CreateDbContextAsync())
+        {
+            if (!await db.Groups.AnyAsync(g => g.Id == groupId)) throw NotFound("グループ");
+            var existing = await db.Sections.AsNoTracking()
+                .Where(s => s.GroupId == groupId && s.Name == StatusRules.DefaultSectionName)
+                .OrderBy(s => s.SortOrder).FirstOrDefaultAsync();
+            if (existing != null) return existing;
+        }
+        return await CreateSectionAsync(groupId, StatusRules.DefaultSectionName);
+    }
+
     public async Task RenameGroupAsync(Guid id, string name)
     {
         name = RequireName(name);

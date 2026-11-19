@@ -117,12 +117,16 @@
                             Click="ManageStatusButton_Click" AutomationProperties.Name="ステータスを管理" />
                     <ToggleButton x:Name="KanbanToggle" Content="かんばん" Visibility="{x:Bind VM.CanKanban, Mode=OneWay}"
                                   Click="KanbanToggle_Click" AutomationProperties.Name="かんばん表示" />
+                    <ToggleButton x:Name="GroupedToggle" Content="見出し付き" IsChecked="{x:Bind VM.GroupListGrouped, Mode=TwoWay}"
+                                  Visibility="{x:Bind VM.IsGroupList, Mode=OneWay}"
+                                  AutomationProperties.Name="セクションの見出しで分けて表示"
+                                  ToolTipService.ToolTip="オン: セクションの見出しで分けて表示 / オフ: 1 つの一覧(行にセクション名を表示)" />
                     <ToggleButton x:Name="HideDoneToggle" Content="完了を隠す" Click="HideDoneToggle_Click" />
                 </StackPanel>
             </StackPanel>
             <TextBox x:Name="SearchBox" Grid.Row="1" PlaceholderText="検索(タイトル・説明・サブタスク・タグ)"
                      TextChanged="SearchBox_TextChanged" AutomationProperties.Name="検索" />
-            <TextBox x:Name="QuickAddBox" Grid.Row="2" PlaceholderText="タスクを追加して Enter"
+            <TextBox x:Name="QuickAddBox" Grid.Row="2" PlaceholderText="{x:Bind VM.QuickAddPlaceholder, Mode=OneWay}"
                      IsEnabled="{x:Bind VM.CanQuickAdd, Mode=OneWay}"
                      KeyDown="QuickAddBox_KeyDown" AutomationProperties.Name="タスクを追加" />
             <local:KanbanBoard x:Name="Board" Grid.Row="3" Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" />
@@ -131,6 +135,17 @@
                       SelectionMode="Single" SelectionChanged="TaskList_SelectionChanged"
                       CanReorderItems="True" CanDragItems="True" AllowDrop="True"
                       DragItemsCompleted="TaskList_DragItemsCompleted">
+                <!-- グループ選択時(見出し付き)は、セクションごとにグループ化したソースを使う(MainWindow.ApplyTaskListSource) -->
+                <ListView.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate x:DataType="vm:TaskGroup">
+                                <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           Margin="4,10,0,2" AutomationProperties.Name="{x:Bind Title}" />
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </ListView.GroupStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:TaskVM">
                         <Grid ColumnSpacing="8" Padding="0,2" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}">

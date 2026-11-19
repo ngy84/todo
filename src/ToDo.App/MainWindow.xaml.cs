@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using ToDo.App.ViewModels;
 using ToDo.Core;
@@ -242,6 +243,33 @@ public sealed partial class MainWindow : Window
         await Safe(() => VM.ReloadTasksAsync());
     }
 
+    private CollectionViewSource? _groupedTasks;
+
+    /// <summary>
+    /// タスク一覧の表示元を切り替える。グループ選択時(見出し付き)はセクションごとにグループ化し、
+    /// それ以外は通常の一覧(並べ替えドラッグ可)。
+    /// </summary>
+    private void ApplyTaskListSource()
+    {
+        if (VM.ShowGroupedList)
+        {
+            var groups = VM.Tasks.GroupBy(t => t.SectionId)
+                .Select(g => new TaskGroup(g.First().SectionName, g)).ToList();
+            _groupedTasks = new CollectionViewSource { IsSourceGrouped = true, Source = groups };
+            TaskList.CanReorderItems = false;   // 見出し付きの一覧は並べ替えない
+            TaskList.CanDragItems = false;
+            TaskList.ItemsSource = _groupedTasks.View;
+        }
+        else if (!ReferenceEquals(TaskList.ItemsSource, VM.Tasks))
+        {
+            TaskList.ItemsSource = VM.Tasks;
+            TaskList.CanReorderItems = true;
+            TaskList.CanDragItems = true;
+        }
+        if (VM.SelectedTask != null && !ReferenceEquals(TaskList.SelectedItem, VM.SelectedTask))
+            TaskList.SelectedItem = VM.SelectedTask;
+    }
+
     private void TaskList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         // 一覧から削除・再読込される際は null になるため、ユーザー操作時のみ反映
@@ -390,6 +418,7 @@ public sealed partial class MainWindow : Window
     private void WireKanbanBoard()
     {
         VM.TasksReloaded += RebuildBoard;
+        VM.TasksReloaded += ApplyTaskListSource;
         Board.CardSelected += t => VM.SelectedTask = t;
         Board.CardMoved += async (taskId, statusId, before) =>
             await Safe(() => VM.MoveKanbanAsync(taskId, statusId, before));

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Windows ネイティブのタスク管理アプリ(WinUI 3 / C# / .NET 8 / SQLite)。現在は仕様・設計フェーズで、コードは未作成。
+Windows ネイティブのタスク管理アプリ(WinUI 3 / C# / .NET 8 / SQLite)。現在は v0.7.7(M0〜M7 完了、M8 は 8-5 を除き完了)。
 
 ## ドキュメント(正とする情報源)
 
@@ -9,13 +9,19 @@ Windows ネイティブのタスク管理アプリ(WinUI 3 / C# / .NET 8 / SQLit
 | `docs/spec.md` | 機能仕様 |
 | `docs/design.md` | 設計(構成、DB スキーマ、各機能の実装方針) |
 | `docs/decisions.md` | 設計判断記録(D-xxx)と未決事項 |
-| `docs/tasks.md` | タスク管理(マイルストーン M0〜M7) |
-| `docs/verification.md` | 検証項目(V-xxx)と検証状況 |
+| `docs/tasks.md` | 進行中のタスク(現在は M8 の残り) |
+| `docs/verification.md` | 未了・一部の検証項目(V-xxx)と検証状況 |
+| `docs/packaging.md` | MSIX 配布の手順(配布作業のときだけ) |
+| `docs/archive/` | **アーカイブ。通常は読まない**(下記) |
+
+### アーカイブ(`docs/archive/`)
+
+トークン節約のため、更新・参照の頻度が低いもの(完了したタスク・OK の検証項目・D-013〜D-021・版別の設計メモ・古い変更履歴・`ui-test-plan.md`)を移した。**過去の経緯を調べるときだけ**開く(一覧は `docs/archive/README.md`)。リリース時に、完了したタスク・OK になった検証行・古い版の記録を archive へ移す(ID は変えない)。`ui-test-plan.md` は画面操作テストを指示されたときだけ読む。
 
 ## 作業ルール
 
 - 仕様を変更したら `docs/spec.md` を更新し、判断が伴う場合は `docs/decisions.md` に D-xxx として記録する。設計に影響する場合は `docs/design.md` も更新する。
-- 作業の開始・完了時に `docs/tasks.md` のチェックを更新する。
+- 作業の開始・完了時に `docs/tasks.md` のチェックを更新する。新しい要望は `tasks.md` にマイルストーン(M9 以降)として追加する。
 - 機能を実装・修正したら、対応する `docs/verification.md` の項目を実施し、状態・日付・備考を記入する。検証項目が不足していれば追加する。
 - 仕様の ★ は未確定の既定値。確定したら ★ を外し、`decisions.md` を「確定」に更新する。
 - ドキュメントとコードが食い違ったらドキュメントを先に直す(または理由を `decisions.md` に残す)。
@@ -57,5 +63,5 @@ Windows ネイティブのタスク管理アプリ(WinUI 3 / C# / .NET 8 / SQLit
 
 - `packaging\build-msix.ps1` で MSIX を作成(署名なし。`-Sign` で自己署名)。手順・データ移行・バックアップは `docs/packaging.md`。
 - リリース時は `src/ToDo.App/ToDo.App.csproj` の `Version`(D-012)を更新し、MSIX・タグと一致させる。
-- 画面操作テストの実施待ち項目は `docs/ui-test-plan.md`(`verification.md` から生成した一覧)。ユーザーの指示で実施したら、両方を更新する。
+- 画面操作テストの実施待ち項目は `docs/archive/ui-test-plan.md`(`verification.md` から生成した一覧。画面操作テストの指示があったときだけ読む)。ユーザーの指示で実施したら、`verification.md` と両方を更新する。画面操作のスクリプトは `tests/ui/`(`pwsh -File` で実行。PowerShell のエイリアス `rd` などと同名の関数を作らない)。
 - ビルド出力が実行中の ToDo.exe(トレイ常駐を含む)にロックされることがある。ユーザーのプロセスは停止せず、`-p:OutDir=<別の場所>` でビルドを検証する。

@@ -25,9 +25,18 @@ internal static class StartupRegistration
         }
     }
 
-    /// <summary>自動起動の登録/解除を現在の設定に合わせる。</summary>
+    /// <summary>MSIX のマニフェストで宣言する StartupTask の ID。</summary>
+    public const string StartupTaskId = "ToDoStartup";
+
+    /// <summary>自動起動の登録/解除を現在の設定に合わせる。MSIX 実行時は StartupTask、未パッケージ時は Run キー。</summary>
     public static void Apply(bool enabled)
     {
+        if (PackageIdentity.IsPackaged)
+        {
+            _ = ApplyPackagedAsync(enabled);
+            return;
+        }
+
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
@@ -40,6 +49,31 @@ internal static class StartupRegistration
         catch (Exception ex)
         {
             AppLog.Error("StartupRegistration.Apply", ex);
+        }
+    }
+
+    /// <summary>
+    /// MSIX 版: StartupTask を有効化/無効化する。利用者が Windows の設定(スタートアップ アプリ)で無効にした場合は、
+    /// アプリ側からは有効化できない(その場合は何もしない)。
+    /// </summary>
+    private static async Task ApplyPackagedAsync(bool enabled)
+    {
+        try
+        {
+            var task = await Windows.ApplicationModel.StartupTask.GetAsync(StartupTaskId);
+            if (enabled)
+            {
+                if (task.State == Windows.ApplicationModel.StartupTaskState.Disabled)
+                    await task.RequestEnableAsync();
+            }
+            else
+            {
+                task.Disable();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("StartupRegistration.ApplyPackaged", ex);
         }
     }
 }

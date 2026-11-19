@@ -26,3 +26,4 @@ TestResults/
 *.db-shm
 *.db-wal
 .claude/settings.local.json
+artifacts/

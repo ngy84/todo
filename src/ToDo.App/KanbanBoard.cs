@@ -26,6 +26,10 @@ public sealed class KanbanBoard : UserControl
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
     };
 
+    /// <summary>1 つのセル(列 × レーン)に表示するカードの上限。大量のタスクで画面が重くならないようにする。</summary>
+    public const int MaxCardsPerCell = 200;
+
+    private IReadOnlyList<Status> _statuses = Array.Empty<Status>();
     private TaskVM? _dragging;
     private Guid? _selectedId;
 
@@ -44,6 +48,7 @@ public sealed class KanbanBoard : UserControl
         IReadOnlyList<(Guid Id, string Name)> sections, Guid? selectedTaskId)
     {
         var offset = _scroll.HorizontalOffset;
+        _statuses = statuses;
         _selectedId = selectedTaskId;
 
         // 通常は列内でスクロールするため縦は固定。レーン表示は全体を縦スクロールする
@@ -180,7 +185,17 @@ public sealed class KanbanBoard : UserControl
         itemStyle.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
         lv.ItemContainerStyle = itemStyle;
 
-        foreach (var t in cellTasks) lv.Items.Add(MakeCard(t));
+        foreach (var t in cellTasks.Take(MaxCardsPerCell)) lv.Items.Add(MakeCard(t));
+        if (cellTasks.Count > MaxCardsPerCell)
+        {
+            // 多すぎるときは省略し、絞り込み(検索・タグ・完了を隠す)を促す
+            lv.Items.Add(new TextBlock
+            {
+                Text = $"ほか {cellTasks.Count - MaxCardsPerCell} 件(検索や絞り込みで表示を減らせます)",
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 4, 8, 8),
+                Foreground = UiColors.ThemeBrush("TextFillColorSecondaryBrush", new SolidColorBrush(Colors.Gray)),
+            });
+        }
 
         lv.DragItemsStarting += (_, e) =>
         {
@@ -223,6 +238,16 @@ public sealed class KanbanBoard : UserControl
         move.Click += (_, _) => CardMoveSectionRequested?.Invoke(task);
         var delete = new MenuFlyoutItem { Text = "削除" };
         delete.Click += (_, _) => CardDeleteRequested?.Invoke(task);
+        // ドラッグの代わりに、メニューからステータスを変更できる(キーボード操作向け)
+        var statusMenu = new MenuFlyoutSubItem { Text = "ステータスを変更" };
+        foreach (var st in _statuses.Where(s => s.Id != task.StatusId))
+        {
+            var target = st;
+            var item = new MenuFlyoutItem { Text = st.Name };
+            item.Click += (_, _) => CardMoved?.Invoke(task.Id, target.Id, null);
+            statusMenu.Items.Add(item);
+        }
+        if (statusMenu.Items.Count > 0) menu.Items.Add(statusMenu);
         menu.Items.Add(move);
         menu.Items.Add(delete);
         card.ContextFlyout = menu;

@@ -72,7 +72,7 @@ public partial class App : Application
         _host.Start();
 
         var launchAction = GetLaunchToastAction();
-        var background = Environment.GetCommandLineArgs()
+        var background = IsStartupTaskLaunch() || Environment.GetCommandLineArgs()
             .Any(a => string.Equals(a, StartupRegistration.BackgroundArg, StringComparison.OrdinalIgnoreCase));
 
         if (launchAction != null)
@@ -167,6 +167,17 @@ public partial class App : Application
             await Services.GetRequiredService<MainViewModel>().OpenTaskAsync(id);
     }
 
+    /// <summary>MSIX の StartupTask(Windows ログオン時の自動起動)による起動か。</summary>
+    private static bool IsStartupTaskLaunch()
+    {
+        try { return AppInstance.GetCurrent().GetActivatedEventArgs().Kind == ExtendedActivationKind.StartupTask; }
+        catch (Exception ex)
+        {
+            AppLog.Error("IsStartupTaskLaunch", ex);
+            return false;
+        }
+    }
+
     private static ToastAction? GetLaunchToastAction()
     {
         try
@@ -219,6 +230,12 @@ public partial class App : Application
         sc.AddSingleton<TodoService>(p => new TodoService(
             p.GetRequiredService<IDbContextFactory<TodoDbContext>>(),
             attachments: new AttachmentStore(AppPaths.AttachmentsDirectory)));
+        sc.AddSingleton<BackupService>(p =>
+        {
+            var factory = p.GetRequiredService<IDbContextFactory<TodoDbContext>>();
+            return new BackupService(AppPaths.DatabaseFile, new AttachmentStore(AppPaths.AttachmentsDirectory),
+                () => factory.CreateDbContext(), AppInfo.VersionText);
+        });
         sc.AddSingleton<MainViewModel>();
         return sc.BuildServiceProvider();
     }

@@ -3,7 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <Border x:Name="Frame" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+    <Border x:Name="Frame" AutomationProperties.Name="{x:Bind Task.Title, Mode=OneWay}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1" CornerRadius="6" Padding="10,8">
         <StackPanel Spacing="4">

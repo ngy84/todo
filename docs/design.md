@@ -173,3 +173,10 @@ AppSetting(key, value)
 - Core: `Attachment`、`AttachmentRules`(画像拡張子・内容(マジックバイト)の判定、実行形式の判定、MIME、ファイル名の整形(拡張子を保って切り詰め)、サイズ表示、上限の定数)。
 - Data: `AttachmentStore`(保存・読み取り・削除・列挙・空フォルダの整理)、`TodoService.AddAttachmentAsync`(パス/ストリーム。上限検証、コピー保存、画像判定、DB 登録。DB 登録に失敗したらファイルを削除)、`RemoveAttachmentAsync`、`PurgeOrphanAttachmentsAsync`。検索は添付ファイル名を対象に含む。
 - App: 詳細ペインの「添付ファイル」欄(追加・貼り付け・一覧・「…」メニュー)、詳細ペイン全体へのドラッグ&ドロップ、Ctrl+V(入力欄にフォーカスがないときのみ)、画像プレビューのダイアログ、`KanbanCard` の画像サムネイル。ファイルを開くのは `Process.Start`(UseShellExecute)。
+
+## 14. v0.7.0 の追加(バックアップ・配布・仕上げ)
+
+- Data: `BackupService`(`ExportAsync` / `ReadInfo` / `RestoreAsync`)、`BackupException`(利用者に表示できるメッセージ)。復元の流れ: 展開(Zip Slip 対策、許可する名前は `manifest.json` / `todo.db` / `attachments/…` のみ)→ 検証(manifest、形式バージョン、`PRAGMA integrity_check`、`__EFMigrationsHistory` の未知のマイグレーション)→ 自動バックアップ → DB の書き戻し(SQLite バックアップ API)→ マイグレーション → 添付の置き換え。
+- App: `SettingsDialog`(常駐・通知・ショートカット一覧・バックアップ/復元)、`MainWindow.Shortcuts`、`BulkObservableCollection`、`KanbanBoard`(セル上限、ステータス変更メニュー)、`Native/PackageIdentity`、`StartupRegistration`(MSIX 時は StartupTask)、`AppInfo`(バージョン)。
+- 配布: `packaging/build-msix.ps1`、`packaging/AppxManifest.template.xml`、`docs/packaging.md`。
+- 検証: `PerformanceTests`(10,000 件のデータ操作の計測)、`docs/ui-test-plan.md`(画面操作テストの実施待ち一覧)。

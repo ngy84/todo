@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ToDo の MSIX マニフェスト(テンプレート)。{{...}} は packaging/build-msix.ps1 が置き換える。
+  アプリは Windows App SDK を自己完結で同梱するため、フレームワーク パッケージへの依存宣言は不要。
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 desktop com rescap">
+
+  <Identity Name="ToDo.TaskManager" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>ToDo</DisplayName>
+    <PublisherDisplayName>ToDo</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="ja-JP" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="ToDo.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="ToDo"
+        Description="タスク管理アプリ"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+
+      <Extensions>
+        <!-- Windows ログオン時の自動起動(設定の「常駐する」でオン/オフ。既定は無効で、アプリが有効化を要求する) -->
+        <uap5:Extension Category="windows.startupTask" Executable="ToDo.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="ToDoStartup" Enabled="false" DisplayName="ToDo" />
+        </uap5:Extension>
+
+        <!-- トースト通知のクリック(アプリが起動していないとき)で起動するための宣言 -->
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="{{TOAST_CLSID}}" />
+        </desktop:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="ToDo.exe" Arguments="----AppNotificationActivated:" DisplayName="ToDo 通知">
+              <com:Class Id="{{TOAST_CLSID}}" DisplayName="ToDo 通知" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

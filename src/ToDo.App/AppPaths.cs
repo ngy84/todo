@@ -11,6 +11,7 @@ public static class AppPaths
     public static string DatabaseFile => Path.Combine(DataDirectory, "todo.db");
     public static string AttachmentsDirectory => Path.Combine(DataDirectory, "attachments");
     public static string LogDirectory => Path.Combine(DataDirectory, "logs");
+    public static string BackupsDirectory => Path.Combine(DataDirectory, "backups");
 }
 
 /// <summary>簡易ログ。個人データ(タスク名等)は出力しない。</summary>

@@ -30,7 +30,7 @@
                       AutomationProperties.Name="ビュー">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:SmartViewItem">
-                        <TextBlock Text="{x:Bind Label, Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind Label, Mode=OneWay}" AutomationProperties.Name="{x:Bind Label, Mode=OneWay}" />
                     </DataTemplate>
                 </ListView.ItemTemplate>
             </ListView>
@@ -45,7 +45,7 @@
                       AutomationProperties.Name="タグで絞り込み">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="models:Tag">
-                        <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" AutomationProperties.Name="{x:Bind Name}" />
                     </DataTemplate>
                 </ListView.ItemTemplate>
             </ListView>
@@ -59,7 +59,8 @@
                       SelectionMode="Single" SelectionChanged="NavTree_SelectionChanged">
                 <TreeView.ItemTemplate>
                     <DataTemplate x:DataType="vm:NavNode">
-                        <TreeViewItem ItemsSource="{x:Bind Children}" IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}">
+                        <TreeViewItem ItemsSource="{x:Bind Children}" IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
+                                      AutomationProperties.Name="{x:Bind Name, Mode=OneWay}">
                             <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
                             <TreeViewItem.ContextFlyout>
                                 <MenuFlyout>
@@ -114,12 +115,13 @@
                      KeyDown="QuickAddBox_KeyDown" AutomationProperties.Name="タスクを追加" />
             <local:KanbanBoard x:Name="Board" Grid.Row="3" Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" />
             <ListView x:Name="TaskList" Grid.Row="3" ItemsSource="{x:Bind VM.Tasks}" Visibility="{x:Bind VM.ShowList, Mode=OneWay}"
+                      KeyDown="TaskList_KeyDown" AutomationProperties.Name="タスク一覧"
                       SelectionMode="Single" SelectionChanged="TaskList_SelectionChanged"
                       CanReorderItems="True" CanDragItems="True" AllowDrop="True"
                       DragItemsCompleted="TaskList_DragItemsCompleted">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:TaskVM">
-                        <Grid ColumnSpacing="8" Padding="0,2">
+                        <Grid ColumnSpacing="8" Padding="0,2" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
@@ -252,7 +254,7 @@
                     <ItemsControl ItemsSource="{x:Bind VM.TaskTags}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="models:Tag">
-                                <Grid ColumnSpacing="4">
+                                <Grid ColumnSpacing="4" AutomationProperties.Name="{x:Bind Name}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
@@ -284,7 +286,7 @@
                               AutomationProperties.Name="添付ファイル一覧">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:AttachmentVM">
-                                <Grid ColumnSpacing="10" Padding="0,4">
+                                <Grid ColumnSpacing="10" Padding="0,4" AutomationProperties.Name="{x:Bind FileName}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
@@ -329,7 +331,7 @@
                           DragItemsCompleted="SubtaskList_DragItemsCompleted">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:SubtaskVM">
-                            <Grid ColumnSpacing="4">
+                            <Grid ColumnSpacing="4" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />

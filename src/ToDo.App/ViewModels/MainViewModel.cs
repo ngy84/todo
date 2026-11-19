@@ -30,7 +30,7 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<NavNode> Nodes { get; } = new();
     public ObservableCollection<SmartViewItem> SmartViews { get; }
     public ObservableCollection<Tag> Tags { get; } = new();
-    public ObservableCollection<TaskVM> Tasks { get; } = new();
+    public BulkObservableCollection<TaskVM> Tasks { get; } = new();
     public ObservableCollection<SubtaskVM> Subtasks { get; } = new();
     public ObservableCollection<Status> GroupStatuses { get; } = new();
     public ObservableCollection<Tag> TaskTags { get; } = new();
@@ -190,8 +190,8 @@ public partial class MainViewModel : ObservableObject
         if (ShowKanban && CurrentGroupId is { } gid) statuses = await _svc.GetStatusesAsync(gid);
         if (version != _reloadVersion) return;
 
-        Tasks.Clear();
-        foreach (var t in items) Tasks.Add(new TaskVM(t, showLocation));
+        // 10,000 件でも変更通知を 1 回にまとめて入れ替える
+        Tasks.ReplaceAll(items.Select(t => new TaskVM(t, showLocation)).ToList());
         KanbanStatuses.Clear();
         if (statuses != null) foreach (var s in statuses) KanbanStatuses.Add(s);
         ShowLocation = showLocation;
@@ -479,6 +479,19 @@ public partial class MainViewModel : ObservableObject
         var id = CurrentTask.Id;
         await _svc.RemoveAttachmentAsync(a.Id);
         await RefreshTaskAsync(id);
+    }
+
+    /// <summary>バックアップの復元後に、画面の状態(絞り込み・選択)を初期化して全体を読み直す。</summary>
+    public async Task ReloadAfterRestoreAsync()
+    {
+        _filterTagIds.Clear();
+        Keyword = "";
+        HideDone = false;
+        TagMatchAll = false;
+        SelectedTask = null;
+        FiltersReset?.Invoke();
+        await LoadAsync(null);
+        NotifyScheduleChanged?.Invoke();
     }
 
     // ───────── 通知 ─────────

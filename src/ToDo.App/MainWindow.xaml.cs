@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
         WireKanbanBoard();
         VM.FiltersReset += VM_FiltersReset;
         RegisterPasteAccelerator();
+        RegisterShortcuts();
         Root.Loaded += async (_, _) => await Safe(() => VM.LoadAsync());
     }
 
@@ -542,7 +543,7 @@ public sealed partial class MainWindow : Window
     // ───────── 設定 ─────────
 
     private async void SettingsButton_Click(object sender, RoutedEventArgs e) =>
-        await SettingsDialog.ShowAsync(Root.XamlRoot);
+        await SettingsDialog.ShowAsync(this, Root.XamlRoot);
 
     /// <summary>通知の「開く」で絞り込みを内部的に解除したとき、入力欄を初期状態へ戻す。</summary>
     private void VM_FiltersReset()

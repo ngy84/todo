@@ -52,3 +52,10 @@ Windows ネイティブのタスク管理アプリ(WinUI 3 / C# / .NET 8 / SQLit
 - 画面操作テスト(UI Automation、マウス/キー操作の自動化、実アプリの起動操作)は、**ユーザーが指示したときにのみ実行する**。
 - 既定の確認は `dotnet build` / `dotnet test` まで。UI の確認が必要なときは実行せず、実行してよいか提案する。
 - `docs/verification.md` の手動項目は、指示があるまで「未」のままでよい。
+
+## 配布(MSIX)
+
+- `packaging\build-msix.ps1` で MSIX を作成(署名なし。`-Sign` で自己署名)。手順・データ移行・バックアップは `docs/packaging.md`。
+- リリース時は `src/ToDo.App/ToDo.App.csproj` の `Version`(D-012)を更新し、MSIX・タグと一致させる。
+- 画面操作テストの実施待ち項目は `docs/ui-test-plan.md`(`verification.md` から生成した一覧)。ユーザーの指示で実施したら、両方を更新する。
+- ビルド出力が実行中の ToDo.exe(トレイ常駐を含む)にロックされることがある。ユーザーのプロセスは停止せず、`-p:OutDir=<別の場所>` でビルドを検証する。

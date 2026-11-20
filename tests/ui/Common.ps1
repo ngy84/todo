@@ -188,3 +188,62 @@ function Ensure-ManyFiles {
         if (-not (Test-Path $f)) { Set-Content -LiteralPath $f -Value "テスト用のファイル $i" -Encoding utf8 }
     }
 }
+
+# PickerHost.exe が持つファイル選択ダイアログ(#32770)。「開く」「名前を付けて保存」のどちらも
+function Picker-Window {
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    for ($i = 0; $i -lt 20; $i++) {
+        # 保存/開くダイアログは最上位、またはアプリの窓の子(所有ウィンドウ)として現れる。名前で判定する
+        foreach ($w in $root.FindAll($TS::Subtree, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ClassNameProperty, "#32770")))) {
+            if ($w.Current.Name -in @("名前を付けて保存", "開く")) { return $w }
+        }
+        Start-Sleep -Milliseconds 400
+    }
+    return $null
+}
+
+# ファイル名を入力して Enter で確定する
+function Picker-Confirm([string]$path) {
+    $picker = Picker-Window
+    if (-not $picker) { throw "ファイル選択ダイアログが開きません" }
+    # UIA の SetValue はこのダイアログでタイムアウトするため、Alt+N でファイル名欄へ移り、クリップボード経由で貼り付ける
+    try { $picker.SetFocus() } catch {}
+    Start-Sleep -Milliseconds 400
+    [System.Windows.Forms.Clipboard]::SetText($path)
+    [System.Windows.Forms.SendKeys]::SendWait("%n"); Start-Sleep -Milliseconds 300
+    [System.Windows.Forms.SendKeys]::SendWait("^a"); Start-Sleep -Milliseconds 200
+    [System.Windows.Forms.SendKeys]::SendWait("^v"); Start-Sleep -Milliseconds 500
+    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep -Milliseconds 2500
+}
+
+# 画面の外(スクロールが必要な場所)にある要素は UI オートメーションの要素として出てこない。縦スクロールバーの「大きく進む」で下へ送りながら探す
+function Find-Id-Scrolling([string]$id, [string]$scrollerId = "DetailScroll") {
+    # スクロールバーが隠れていても使える ScrollPattern で、いちばん下まで送る
+    $sc = Find-El -Id $scrollerId -Timeout 0.5
+    $pattern = $null
+    if ($sc -and $sc.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$pattern)) {
+        $e0 = Find-El -Id $id -Timeout 0.5
+        if (-not $e0 -or $e0.Current.IsOffscreen) { try { $pattern.SetScrollPercent(-1, 100) } catch {}; Start-Sleep -Milliseconds 500 }
+    }
+    for ($i = 0; $i -lt 8; $i++) {
+        $e = Find-El -Id $id -Timeout 0.5
+        if ($e -and -not $e.Current.IsOffscreen) { return $e }
+        $more = @(Find-All $CT::Button | Where-Object { $_.Current.Name -eq "垂直方向に大きく進む" -and -not $_.Current.IsOffscreen })
+        if ($more.Count -eq 0) { break }
+        foreach ($m in $more) { try { Invoke-El $m } catch {} }
+        Start-Sleep -Milliseconds 400
+    }
+    return $null
+}
+
+# コンボボックスで選ばれている項目の名前。開いて、選択中の項目(IsSelected)を読み、Esc で閉じる
+function Combo-Selected($combo) {
+    Click-El $combo; Start-Sleep -Milliseconds 500
+    $names = @()
+    foreach ($e in (Find-All $CT::ListItem)) {
+        $p = $null
+        if ($e.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p) -and $p.Current.IsSelected) { $names += $e.Current.Name }
+    }
+    [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep -Milliseconds 400
+    return ($names -join ",")
+}

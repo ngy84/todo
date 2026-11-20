@@ -23,7 +23,7 @@ try {
     Select-Section "設計"
 
     # V-003: 完了済みのタスクを別グループへ移動 → 種別が一致するステータス(完了)に対応付けられる
-    Move-Task "要件整理" ""            # 既定の移動先 = マイタスク / 未分類
+    Move-Task "要件整理" "マイタスク / 未分類"   # 移動先の候補の先頭は「未分類」(未分類グループ。v0.8.0)なので、明示して選ぶ
     Check "V-003a" ((Task-Titles) -notcontains "要件整理") "移動元の一覧から消える: $((Task-Titles) -join ',')"
     Select-Section "未分類" 0
     $titles = Task-Titles

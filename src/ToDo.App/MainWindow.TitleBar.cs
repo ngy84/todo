@@ -28,7 +28,7 @@ public sealed partial class MainWindow
         Root.Loaded += (_, _) => UpdateTitleBarInsets();
         Root.SizeChanged += (_, _) => UpdateTitleBarInsets();
         // システムのライト/ダークが切り替わったとき(モードがシステムのとき)、配色のライト/ダーク側の色へ切り替える
-        Root.ActualThemeChanged += (_, _) => { if (_themeCaptured && _themeMode == ThemeMode.System) ApplyTheme(_themeMode, _themePreset); };
+        Root.ActualThemeChanged += (_, _) => { if (ThemeApplied && _themeMode == ThemeMode.System) ApplyTheme(_themeMode, _themePreset); };
     }
 
     /// <summary>右の、システムのウィンドウ操作ボタンの分の幅(物理ピクセル → DIP)を空ける。</summary>
@@ -48,7 +48,7 @@ public sealed partial class MainWindow
     {
         if (!_titleBarCustom || _theme is not { } t) return;
 
-        TitleBarGrid.Background = _themePreset == ThemePreset.White ? null : UiColors.Brush(t.Layer);
+        TitleBarGrid.Background = UiColors.Brush(t.Layer);
 
         var fg = ColorOf(t.Text);
         var secondary = ColorOf(t.SecondaryText);

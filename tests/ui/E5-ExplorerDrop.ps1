@@ -29,7 +29,7 @@ try {
     try {
         # 窓を右側の空き領域へ移動(アプリの窓は最前面に固定されているため、重ならない位置に置く)
         $t = $win.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
-        $t.Move(1560, 120); $t.Resize(340, 700)
+        $t.Move(-1500, 120); $t.Resize(700, 700)   # アプリの窓(左端 300)と重ならないよう、左のモニター(X < 0)に置く
         Start-Sleep -Milliseconds 1200
         # 一覧の項目をすべて選択
         $items = @($win.FindAll($TS::Descendants, (Cond-Type $CT::ListItem)) | Where-Object { -not $_.Current.IsOffscreen })

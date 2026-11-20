@@ -9,10 +9,10 @@ function Resize([double]$w, [double]$h) {
     $t.Resize($w, $h); Start-Sleep -Milliseconds 1200
 }
 function Back-Visible { return (Find-El -Name "一覧へ戻る" -Type $CT::Button -Timeout 1) -ne $null }
-function Rail-Visible { return (Find-El -Name "ナビゲーションを展開" -Type $CT::Button -Timeout 1) -ne $null }
-function Menu-Button-Visible { return (Find-El -Name "ナビゲーションを開く" -Type $CT::Button -Timeout 1) -ne $null }
+function Rail-Visible { return (Find-El -Name "今日" -Type $CT::Button -Timeout 1) -ne $null }   # レールの「今日」ボタン(展開時のビューは一覧の項目)
+function Menu-Button-Visible { return (Find-El -Name "ナビゲーションの開閉" -Type $CT::Button -Timeout 1) -ne $null }   # タイトルバーのハンバーガー(v0.12.0 で 1 つに統一)
 function Settings-Button-Visible { return (Find-El -Name "設定(狭い幅)" -Type $CT::Button -Timeout 1) -ne $null }
-function Nav-Full-Visible { return (Find-El -Name "ナビゲーションを折りたたむ" -Type $CT::Button -Timeout 1) -ne $null }
+function Nav-Full-Visible { $e = Find-El -Id "SmartViewList" -Timeout 1; return ($e -ne $null -and -not $e.Current.IsOffscreen) }   # 展開時の左ナビ(ビューの一覧)
 
 try {
     $null = Start-TestApp -Name m -Fresh
@@ -47,7 +47,7 @@ try {
     Check "V-084n" ((-not (Back-Visible)) -and (-not (Detail-Visible))) "一覧の余白(行以外)をクリックしても詳細は開かない"
 
     # ── 左ナビ: 全面オーバーレイ ──
-    Invoke-El (Find-El -Name "ナビゲーションを開く" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 800
+    Invoke-El (Find-El -Name "ナビゲーションの開閉" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 800
     Check "V-084h" (Nav-Full-Visible) "ハンバーガーで、左ナビが全面オーバーレイとして開く"
     $null = Shot "F8-360-nav"
     Invoke-El (Find-El -Name "今日" -Timeout 2); Start-Sleep -Milliseconds 900
@@ -61,7 +61,7 @@ try {
 
     # ── 中(800): レール + 一覧 + 詳細 ──
     Resize 800 800
-    Invoke-El (Find-El -Name "ナビゲーションを展開" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 700
+    Invoke-El (Find-El -Name "ナビゲーションの開閉" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 700
     $nodes = Find-TreeItem "未分類" 0
     if ($nodes) { Click-El $nodes; Start-Sleep -Milliseconds 900 }
     Select-Task "N1"; Start-Sleep -Milliseconds 900

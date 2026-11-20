@@ -3,6 +3,8 @@
 . "$PSScriptRoot\UiHelpers.ps1"
 . "$PSScriptRoot\Common.ps1"
 
+function Nav-Full-Visible { $e = Find-El -Id "SmartViewList" -Timeout 1; return ($e -ne $null -and -not $e.Current.IsOffscreen) }   # 展開時の左ナビ(ビューの一覧)
+
 function Rect-Of([string]$name) {
     $el = Find-El -Name $name -Type $CT::Button -Timeout 2
     if (-not $el) { return $null }
@@ -16,14 +18,14 @@ try {
     $win = (Get-Root).Current.BoundingRectangle
 
     # ── 展開時 ──
-    $toggleFull = Rect-Of "ナビゲーションを折りたたむ"
+    $toggleFull = Rect-Of "ナビゲーションの開閉"
     $settingsFull = Rect-Of "設定"
     Check "V-082a" ($toggleFull -ne $null -and $toggleFull.Y - $win.Y -lt 90) "展開時: 開閉トグルが左ペインの上部にある: Y=$([int]($toggleFull.Y - $win.Y))"
     Check "V-082b" ($settingsFull -ne $null -and ($win.Y + $win.Height) - ($settingsFull.Y + $settingsFull.Height) -lt 40) "展開時: 設定ボタンが一番下にある"
 
     # ── 折りたたみ時 ──
-    Invoke-El (Find-El -Name "ナビゲーションを折りたたむ" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 800
-    $toggleRail = Rect-Of "ナビゲーションを展開"
+    Invoke-El (Find-El -Name "ナビゲーションの開閉" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 800
+    $toggleRail = Rect-Of "ナビゲーションの開閉"
     $settingsRail = Rect-Of "設定(レール)"
     Check "V-082c" ($toggleRail -ne $null -and [Math]::Abs($toggleRail.X - $toggleFull.X) -le 6 -and [Math]::Abs($toggleRail.Y - $toggleFull.Y) -le 6) "開閉トグルの位置が展開時と折りたたみ時で同じ(クリックし直さず同じ場所を押せる): 展開 ($([int]$toggleFull.X),$([int]$toggleFull.Y)) / 折りたたみ ($([int]$toggleRail.X),$([int]$toggleRail.Y))"
     Check "V-082d" ($settingsRail -ne $null -and ($win.Y + $win.Height) - ($settingsRail.Y + $settingsRail.Height) -lt 40) "折りたたみ時も設定ボタンが一番下にある"
@@ -31,10 +33,10 @@ try {
     # 同じ場所をもう一度押すと展開に戻る
     $cx = [int]($toggleRail.X + $toggleRail.Width / 2); $cy = [int]($toggleRail.Y + $toggleRail.Height / 2)
     Mouse-Click $cx $cy; Start-Sleep -Milliseconds 800
-    Check "V-082e" ((Find-El -Name "ナビゲーションを折りたたむ" -Type $CT::Button -Timeout 2) -ne $null) "同じ位置のクリックで展開に戻る"
+    Check "V-082e" (Nav-Full-Visible) "同じ位置のクリックで展開に戻る"
 
     # ── レールの並び・設定 ──
-    Invoke-El (Find-El -Name "ナビゲーションを折りたたむ" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 800
+    Invoke-El (Find-El -Name "ナビゲーションの開閉" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 800
     $ys = @("今日", "期限切れ", "フラグ付き", "すべて") | ForEach-Object { (Rect-Of $_).Y }
     $sorted = $true; for ($i = 1; $i -lt $ys.Count; $i++) { if ($ys[$i] -le $ys[$i-1]) { $sorted = $false } }
     Check "V-082f" $sorted "レールの並びが展開時と同じ(今日 → 期限切れ → フラグ付き → すべて)"
@@ -47,7 +49,7 @@ try {
     Press-Dialog "閉じる"; Start-Sleep -Milliseconds 500
 
     # ── 展開時のアイコン(目視用のスクリーンショット) ──
-    Invoke-El (Find-El -Name "ナビゲーションを展開" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 800
+    Invoke-El (Find-El -Name "ナビゲーションの開閉" -Type $CT::Button -Timeout 2); Start-Sleep -Milliseconds 800
     $null = Shot "F6-expanded-icons"
     Check "V-082i" ($true) "展開時に各項目のテキストの左にアイコン(今日・期限切れ・フラグ付き・すべて・設定、見出しのタグ・グループ)が表示される: スクリーンショット F6-expanded-icons を目視"
 }

@@ -42,7 +42,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition x:Name="TitleBarRightInset" Width="0" />
             </Grid.ColumnDefinitions>
-            <Button x:Name="NavToggleButton" Grid.Column="0" Width="32" Height="32" Padding="0" Margin="12,0,0,0" CornerRadius="6"
+            <Button x:Name="NavToggleButton" Grid.Column="0" Width="32" Height="32" Padding="0" Margin="12,0,0,0" CornerRadius="6" Background="{StaticResource MoreRestBrush}" BorderThickness="0"
                     Click="NavToggle_Click"
                     AutomationProperties.Name="ナビゲーションの開閉" ToolTipService.ToolTip="ナビゲーションの開閉">
                 <FontIcon Glyph="&#xE700;" FontSize="16" />
@@ -217,24 +217,24 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <StackPanel x:Name="NavRailViews" Spacing="4">
-                <Button Tag="0" Click="NavRailView_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center"
+                <Button Tag="0" Click="NavRailView_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center" Background="{StaticResource MoreRestBrush}" BorderThickness="0"
                         AutomationProperties.Name="今日" ToolTipService.ToolTip="今日">
                     <FontIcon Glyph="&#xE787;" FontSize="16" />
                 </Button>
-                <Button Tag="1" Click="NavRailView_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center"
+                <Button Tag="1" Click="NavRailView_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center" Background="{StaticResource MoreRestBrush}" BorderThickness="0"
                         AutomationProperties.Name="期限切れ" ToolTipService.ToolTip="期限切れ">
                     <FontIcon Glyph="&#xE7BA;" FontSize="16" />
                 </Button>
-                <Button Tag="2" Click="NavRailView_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center"
+                <Button Tag="2" Click="NavRailView_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center" Background="{StaticResource MoreRestBrush}" BorderThickness="0"
                         AutomationProperties.Name="フラグ付き" ToolTipService.ToolTip="フラグ付き">
                     <FontIcon Glyph="&#xE7C1;" FontSize="16" />
                 </Button>
-                <Button Tag="3" Click="NavRailView_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center"
+                <Button Tag="3" Click="NavRailView_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center" Background="{StaticResource MoreRestBrush}" BorderThickness="0"
                         AutomationProperties.Name="すべて" ToolTipService.ToolTip="すべて">
                     <FontIcon Glyph="&#xE8FD;" FontSize="16" />
                 </Button>
             </StackPanel>
-            <Button Grid.Row="1" Click="SettingsButton_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center"
+            <Button Grid.Row="1" Click="SettingsButton_Click" Width="32" Height="32" Padding="0" CornerRadius="6" HorizontalAlignment="Center" Background="{StaticResource MoreRestBrush}" BorderThickness="0"
                     AutomationProperties.Name="設定(レール)" ToolTipService.ToolTip="設定">
                 <FontIcon Glyph="&#xE713;" FontSize="16" />
             </Button>
@@ -379,8 +379,7 @@
             <StackPanel>
             <!-- 複数選択中(2 件以上)の一括操作パネル。個別の詳細は出さない(D-024) -->
             <StackPanel x:Name="BulkPanel" Padding="16" Spacing="10" Visibility="Collapsed">
-                <TextBlock x:Name="BulkTitleText" Text="2 件を選択中" Style="{StaticResource BodyStrongTextBlockStyle}"
-                           AutomationProperties.Name="選択件数" />
+                <TextBlock x:Name="BulkTitleText" Text="2 件を選択中" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock Text="選択したタスクをまとめて操作します。元に戻すことはできません。" TextWrapping="Wrap"
                            Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <Button Content="✓ 完了にする" Click="BulkComplete_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択を完了にする" />

@@ -18,8 +18,7 @@ public sealed partial class MainWindow
     private ThemePreset _themePreset = ThemePreset.White;
     private ThemeColors? _theme;
     private Brush? _overlayBrush;                 // 全面オーバーレイ(狭い幅の左ナビ・詳細)の背景。ホワイト以外はプリセットの背景
-    private Brush? _defaultNavBg, _defaultRailBg, _defaultDetailBg;
-    private bool _themeCaptured;
+    internal bool ThemeApplied { get; private set; }
 
     internal ThemeMode ThemeModeValue => _themeMode;
     internal ThemePreset ThemePresetValue => _themePreset;
@@ -30,15 +29,6 @@ public sealed partial class MainWindow
     /// <summary>テーマを適用する(設定画面の選択で即時、起動時にも呼ぶ)。保存は呼び出し側。</summary>
     internal void ApplyTheme(ThemeMode mode, ThemePreset preset)
     {
-        if (!_themeCaptured)
-        {
-            // 元(ホワイト)の背景を覚えておき、プリセットを戻したときに復元する
-            _defaultNavBg = NavFull.Background;
-            _defaultRailBg = NavRail.Background;
-            _defaultDetailBg = DetailScroll.Background;
-            _themeCaptured = true;
-        }
-
         _themeMode = mode;
         _themePreset = preset;
         Root.RequestedTheme = mode switch
@@ -51,24 +41,16 @@ public sealed partial class MainWindow
         var dark = ThemeRules.IsDark(mode, SystemIsDark());
         _theme = ThemeRules.Resolve(preset, dark);
 
-        if (preset == ThemePreset.White)
-        {
-            Root.Background = null;
-            NavFull.Background = _defaultNavBg;
-            NavRail.Background = _defaultRailBg;
-            DetailScroll.Background = _defaultDetailBg;
-            _overlayBrush = null;
-        }
-        else
-        {
-            var page = UiColors.Brush(_theme.Page);
-            var layer = UiColors.Brush(_theme.Layer);
-            Root.Background = page;
-            NavFull.Background = layer;
-            NavRail.Background = layer;
-            DetailScroll.Background = layer;
-            _overlayBrush = page;
-        }
+        // ホワイトも含め、すべてのプリセットで背景・ペインの色を明示する(ThemeResource のブラシは、ライトで解決されたものが残って、
+        // ダークのモードで左ペインが灰色になる/背景を塗らないと下地の白が出て文字が読めなくなる)
+        var page = UiColors.Brush(_theme.Page);
+        var layer = UiColors.Brush(_theme.Layer);
+        Root.Background = page;
+        NavFull.Background = layer;
+        NavRail.Background = layer;
+        DetailScroll.Background = layer;
+        _overlayBrush = page;
+        ThemeApplied = true;
 
         // レイアウトが覚えている「元の背景」を、いまの色に合わせる(重ね表示から戻したときに使う)
         _navFullBackground = NavFull.Background;

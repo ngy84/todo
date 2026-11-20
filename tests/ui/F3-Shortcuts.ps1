@@ -40,7 +40,16 @@ try {
     # ── 設定画面の一覧 ──
     Open-Settings
     $rows = @("新しいタスク(追加欄へ移動)", "検索", "添付の貼り付け(入力欄以外)", "タスクを削除(一覧にフォーカス)", "完了/未完了の切替(一覧にフォーカス)", "検索語を消去(検索欄にフォーカス)")
-    $names = @(Find-All $CT::Button | ForEach-Object { $_.Current.Name } | Where-Object { $_ -like "*のキー: *" })
+    # 設定画面が縦に長い(テーマの選択などが増えた)ため、スクロールしながら集める(画面外の要素は UI オートメーションに出てこない)
+    $names = @()
+    for ($k = 0; $k -lt 8; $k++) {
+        $names += @(Find-All $CT::Button | ForEach-Object { $_.Current.Name } | Where-Object { $_ -like "*のキー: *" })
+        $more = Find-El -Name "垂直方向に大きく進む" -Timeout 0.5
+        if (-not $more) { break }
+        try { Invoke-El $more } catch { break }
+        Start-Sleep -Milliseconds 400
+    }
+    $names = @($names | Select-Object -Unique)
     Check "V-079a" ($names.Count -eq 6) "設定画面に 6 つのコマンドと現在のキーが表示される: $($names -join ' / ')"
 
     # ── 変更 ──

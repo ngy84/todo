@@ -128,6 +128,9 @@ public sealed partial class MainWindow
             if (child is not Button { Tag: string tag } button || !int.TryParse(tag, out var i)) continue;
             var selected = i >= 0 && i < VM.SmartViews.Count && ReferenceEquals(VM.SelectedView, VM.SmartViews[i]);
             button.Style = selected ? accent : null;
+            // 選択していないボタンは、押していない状態でも角丸の形が見えるよう薄く塗る(選択中はアクセントのスタイルの色)
+            if (selected) button.ClearValue(Control.BackgroundProperty);
+            else if (Root.Resources.TryGetValue("MoreRestBrush", out var rest) && rest is Brush restBrush) button.Background = restBrush;
         }
     }
 

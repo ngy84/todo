@@ -27,6 +27,8 @@ $script:StateFile = Join-Path $Scratch "uistate.json"
 $script:ShotDir = Join-Path $Scratch "shots"
 New-Item -ItemType Directory $script:ShotDir -Force | Out-Null
 $script:Results = New-Object System.Collections.Generic.List[string]
+# ウィンドウの左端の位置。画面の左端にマウスを置くとクリップボード管理ツール(Clibor)が最前面に出てくるため、左端から離す
+$script:WinX = 300
 
 $AE = [System.Windows.Automation.AutomationElement]
 $TS = [System.Windows.Automation.TreeScope]
@@ -79,7 +81,7 @@ function SqliteRelease { [GC]::Collect() }
 function Pin-Window {
     $p = Get-AppProcess
     [UiNative]::ShowWindow($p.MainWindowHandle, 9) | Out-Null
-    [UiNative]::SetWindowPos($p.MainWindowHandle, [IntPtr](-1), 40, 40, 1500, 950, 0x0040) | Out-Null
+    [UiNative]::SetWindowPos($p.MainWindowHandle, [IntPtr](-1), $script:WinX, 40, 1500, 950, 0x0040) | Out-Null
     Focus-App
 }
 
@@ -253,6 +255,7 @@ function Send-Keys([string]$keys) {
 
 # 開いているダイアログのボタンを名前で押す
 function Press-Dialog([string]$button) {
+    Start-Sleep -Milliseconds 350   # ダイアログの表示アニメーションが終わる前にクリックすると、ボタンの位置がずれて効かないことがある
     $b = Find-El -Name $button -Type $CT::Button -Timeout 4
     if (-not $b) { throw "ダイアログのボタン '$button' が見つかりません" }
     Click-El $b

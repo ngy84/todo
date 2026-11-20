@@ -23,8 +23,8 @@ public sealed partial class MainWindow
         var dark = Root.ActualTheme == ElementTheme.Dark;
         var page = ThemeColor("ApplicationPageBackgroundThemeBrush", dark ? Color.FromArgb(255, 0x20, 0x20, 0x20) : Colors.White);
         var layer = ThemeColor("LayerFillColorDefaultBrush", dark ? Color.FromArgb(0x4C, 0x3A, 0x3A, 0x3A) : Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF));
-        // ホワイト以外のプリセットは、ウィンドウ・ペインの背景を直接設定しているので、その色(不透明)に合わせる(M12)
-        if (_theme is { } t && _themePreset != ThemePreset.White && UiColors.TryParse(t.Page, out var tp) && UiColors.TryParse(t.Layer, out var tl))
+        // すべてのプリセット(ホワイトも)でウィンドウ・ペインの背景を直接設定しているので、その色(不透明)に合わせる(M12)
+        if (_theme is { } t && UiColors.TryParse(t.Page, out var tp) && UiColors.TryParse(t.Layer, out var tl))
         {
             page = tp;
             layer = tl;

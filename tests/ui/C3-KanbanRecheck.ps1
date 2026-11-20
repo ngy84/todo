@@ -4,6 +4,7 @@
 . "$PSScriptRoot\KanbanHelpers.ps1"
 
 try {
+    Stop-TestApp; Start-Sleep -Milliseconds 800   # 前のスクリプトのアプリが残っていると、起動しても単一起動で終了する
     $null = Start-TestApp -Name c
     Select-Section "未分類" 0
     Click-El (Find-El -Name "かんばん表示"); Start-Sleep -Milliseconds 1500
@@ -29,6 +30,7 @@ try {
     $k2 = Row-Texts "K2"
     Check "V-013h" (($k2 -join " ") -match "完了") "リストにもステータスが反映される: K2=$($k2 -join '/')"
     Stop-TestApp; Start-Sleep -Milliseconds 800
+    Stop-TestApp; Start-Sleep -Milliseconds 800   # 前のスクリプトのアプリが残っていると、起動しても単一起動で終了する
     $null = Start-TestApp -Name c
     Select-Section "未分類" 0
     Check "V-013i" (((Row-Texts "K2") -join " ") -match "完了") "再起動後もステータスが保持される"

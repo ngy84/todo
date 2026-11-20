@@ -74,6 +74,7 @@ public sealed partial class MainWindow : Window
     {
         await new ContentDialog
         {
+            RequestedTheme = UiColors.Theme,
             Title = "ToDo", Content = message, CloseButtonText = "OK", XamlRoot = Root.XamlRoot,
         }.ShowAsync();
     }
@@ -82,6 +83,7 @@ public sealed partial class MainWindow : Window
     {
         var r = await new ContentDialog
         {
+            RequestedTheme = UiColors.Theme,
             Title = "確認", Content = message, PrimaryButtonText = primary, CloseButtonText = "キャンセル",
             DefaultButton = ContentDialogButton.Close, XamlRoot = Root.XamlRoot,
         }.ShowAsync();
@@ -94,6 +96,7 @@ public sealed partial class MainWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, title);
         var dlg = new ContentDialog
         {
+            RequestedTheme = UiColors.Theme,
             Title = title, Content = box, PrimaryButtonText = "OK", CloseButtonText = "キャンセル",
             DefaultButton = ContentDialogButton.Primary, XamlRoot = Root.XamlRoot,
         };
@@ -447,6 +450,7 @@ public sealed partial class MainWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(combo, "移動先のセクション");
         var dlg = new ContentDialog
         {
+            RequestedTheme = UiColors.Theme,
             Title = "移動先のセクション", Content = combo, PrimaryButtonText = "移動", CloseButtonText = "キャンセル",
             DefaultButton = ContentDialogButton.Primary, XamlRoot = Root.XamlRoot,
         };

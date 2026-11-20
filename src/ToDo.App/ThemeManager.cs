@@ -7,7 +7,7 @@ namespace ToDo.App;
 /// <summary>
 /// プリセットのアクセント色を、システムのアクセント色のリソースへ設定する(M12。D-028)。
 /// コントロールが作られる前(<c>MainWindow</c> の生成前)に設定する必要があるため、起動時にだけ呼ぶ。
-/// ホワイトは何も設定せず、Windows のアクセント色をそのまま使う。
+/// スタンダードは何も設定せず、Windows のアクセント色をそのまま使う。
 /// </summary>
 internal static class ThemeManager
 {

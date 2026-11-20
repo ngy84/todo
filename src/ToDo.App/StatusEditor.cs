@@ -83,7 +83,7 @@ public static class StatusEditor
             };
             AutomationProperties.SetName(colorButton, "色を変更");
             var swatches = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Padding = new Thickness(4) };
-            var flyout = new Flyout { Content = swatches };
+            var flyout = new Flyout { Content = swatches }; swatches.RequestedTheme = UiColors.Theme;
             foreach (var hex in UiColors.Presets)
             {
                 var swatch = new Button
@@ -141,7 +141,7 @@ public static class StatusEditor
             deletePanel.Children.Add(new TextBlock { Text = "このステータスのタスクの移行先" });
             deletePanel.Children.Add(migrate);
             deletePanel.Children.Add(confirm);
-            var deleteFlyout = new Flyout { Content = deletePanel };
+            var deleteFlyout = new Flyout { Content = deletePanel }; deletePanel.RequestedTheme = UiColors.Theme;
             delete.Flyout = deleteFlyout;
             confirm.Click += async (_, _) =>
             {
@@ -187,6 +187,7 @@ public static class StatusEditor
         await Refresh();
         await new ContentDialog
         {
+            RequestedTheme = UiColors.Theme,
             Title = "ステータスの管理", CloseButtonText = "閉じる", XamlRoot = xamlRoot,
             Content = new ScrollViewer { Content = content, MaxHeight = DialogLayout.MaxContentHeight(xamlRoot, 560), VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
         }.ShowAsync();

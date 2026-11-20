@@ -5,7 +5,7 @@
 
 # 配色の期待値(ThemeRules.Resolve と同じ。ライト / ダーク)
 $Palette = @{
-    "ホワイト"   = @{ L = @("#FFFFFF", "#FFFFFF"); D = @("#202020", "#2A2A2A") }
+    "スタンダード" = @{ L = @("#FFFFFF", "#F3F3F3"); D = @("#202020", "#2A2A2A") }
     "ウォーム"   = @{ L = @("#FBF6EE", "#F4EAD9"); D = @("#2A2420", "#352D26") }
     "クール"     = @{ L = @("#F1F6FB", "#E2EDF8"); D = @("#1B232C", "#232E39") }
     "ミント"     = @{ L = @("#F0F8F4", "#DFF0E7"); D = @("#1B2723", "#22312B") }
@@ -41,13 +41,13 @@ try {
     Close-Settings
 
     # ── ライトで 6 種(V-097b・V-098a) ──
-    Set-Theme "ライト" "ホワイト"
-    foreach ($name in "ホワイト", "ウォーム", "クール", "ミント", "ラベンダー", "スレート") {
-        if ($name -ne "ホワイト") { Set-Theme $null $name }
+    Set-Theme "ライト" "スタンダード"
+    foreach ($name in "スタンダード", "ウォーム", "クール", "ミント", "ラベンダー", "スレート") {
+        if ($name -ne "スタンダード") { Set-Theme $null $name }
         $e = $Palette[$name].L
         $page = Px $PT_PAGE; $nav = Px $PT_NAV
         Check "V-097b-$name" ((Close-To $page $e[0]) -and (Close-To $nav $e[1])) "ライト/${name}: 背景 $($page -join ',') ≈ $($e[0]) / 左ペイン $($nav -join ',') ≈ $($e[1])"
-        if ($name -ne "ホワイト") {
+        if ($name -ne "スタンダード") {
             $title = Px $PT_TITLE
             Check "V-101-$name" (Close-To $title $e[1]) "ライト/${name}: タイトルバーが左ペインと同じ色 $($title -join ',') ≈ $($e[1])"
         }
@@ -55,13 +55,13 @@ try {
     }
 
     # ── ダークで 6 種 ──
-    Set-Theme "ダーク" "ホワイト"
-    foreach ($name in "ホワイト", "ウォーム", "クール", "ミント", "ラベンダー", "スレート") {
-        if ($name -ne "ホワイト") { Set-Theme $null $name }
+    Set-Theme "ダーク" "スタンダード"
+    foreach ($name in "スタンダード", "ウォーム", "クール", "ミント", "ラベンダー", "スレート") {
+        if ($name -ne "スタンダード") { Set-Theme $null $name }
         $e = $Palette[$name].D
         $page = Px $PT_PAGE; $nav = Px $PT_NAV
         Check "V-097c-$name" ((Close-To $page $e[0]) -and (Close-To $nav $e[1] 10)) "ダーク/${name}: 背景 $($page -join ',') ≈ $($e[0]) / 左ペイン $($nav -join ',') ≈ $($e[1])"
-        if ($name -ne "ホワイト") {
+        if ($name -ne "スタンダード") {
             $title = Px $PT_TITLE
             Check "V-101d-$name" (Close-To $title $e[1] 10) "ダーク/${name}: タイトルバー $($title -join ',') ≈ $($e[1])"
         }
@@ -87,12 +87,12 @@ try {
     $null = Shot "K1-dark-lavender-task"
 
     # ── システムに従うに戻す(V-097f) ──
-    Set-Theme "システムに従う" "ホワイト"
+    Set-Theme "システムに従う" "スタンダード"
     $sys = Px $PT_PAGE
-    Check "V-097f" ((Close-To $sys "#FFFFFF") -or (Close-To $sys "#202020")) "システムに従う + ホワイト: 背景はシステムのライト/ダーク: $($sys -join ',')"
+    Check "V-097f" ((Close-To $sys "#FFFFFF") -or (Close-To $sys "#202020")) "システムに従う + スタンダード: 背景はシステムのライト/ダーク: $($sys -join ',')"
 
     # ── グループの色(V-099) ──
-    Set-Theme "ライト" "ホワイト"
+    Set-Theme "ライト" "スタンダード"
     Click-El (Find-TreeItem "マイタスク") -Right; Start-Sleep -Milliseconds 700
     Check "V-099a" ((Find-El -Name "色を変更…" -Type $CT::MenuItem -Timeout 2) -ne $null) "グループのメニューに「色を変更…」"
     Click-MenuItem "色を変更…"; Start-Sleep -Milliseconds 900

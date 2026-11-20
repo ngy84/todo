@@ -228,6 +228,7 @@ public sealed partial class MainWindow
         };
         var dialog = new ContentDialog
         {
+            RequestedTheme = UiColors.Theme,
             Title = a.FileName,
             Content = new ScrollViewer { Content = image, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto },
             PrimaryButtonText = "既定のアプリで開く",

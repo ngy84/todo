@@ -28,7 +28,11 @@
                 <GradientStop Offset="1" Color="#09000000" />
             </LinearGradientBrush>
             <!-- 「…」ボタンの背景(行の上に薄い角丸の背景) -->
-            <SolidColorBrush x:Key="MoreRestBrush" Color="#1A000000" />        </Grid.Resources>
+            <SolidColorBrush x:Key="MoreRestBrush" Color="#1A000000" />
+            <!-- 期限切れ・今日の文字色(ダークでは明るい色。MainWindow.Fade.cs で切り替える) -->
+            <SolidColorBrush x:Key="OverdueTextBrush" Color="#D13438" />
+            <SolidColorBrush x:Key="TodayTextBrush" Color="#C77700" />
+        </Grid.Resources>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -342,7 +346,7 @@
                                            Visibility="{x:Bind HasLine, Mode=OneWay}"
                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxLines="1"
                                            ToolTipService.ToolTip="{x:Bind LineFull, Mode=OneWay}">
-                                    <Run Text="{x:Bind LineLocation, Mode=OneWay}" /><Run Text="{x:Bind LineToday, Mode=OneWay}" Foreground="#C77700" /><Run Text="{x:Bind LineDue, Mode=OneWay}" /><Run Text="{x:Bind LineOverdue, Mode=OneWay}" Foreground="#D13438" FontWeight="SemiBold" /><Run Text="{x:Bind LineStatusLead, Mode=OneWay}" /><Run Text="{x:Bind LineStatusDot, Mode=OneWay}" Foreground="{x:Bind StatusBrush, Mode=OneWay}" /><Run Text="{x:Bind LineStatus, Mode=OneWay}" /><Run Text="{x:Bind LineRest, Mode=OneWay}" />
+                                    <Run Text="{x:Bind LineLocation, Mode=OneWay}" /><Run Text="{x:Bind LineToday, Mode=OneWay}" Foreground="{StaticResource TodayTextBrush}" /><Run Text="{x:Bind LineDue, Mode=OneWay}" /><Run Text="{x:Bind LineOverdue, Mode=OneWay}" Foreground="{StaticResource OverdueTextBrush}" FontWeight="SemiBold" /><Run Text="{x:Bind LineStatusLead, Mode=OneWay}" /><Run Text="{x:Bind LineStatusDot, Mode=OneWay}" Foreground="{x:Bind StatusBrush, Mode=OneWay}" /><Run Text="{x:Bind LineStatus, Mode=OneWay}" /><Run Text="{x:Bind LineRest, Mode=OneWay}" />
                                 </TextBlock>                            </Grid>
                             <Grid Grid.Column="2" HorizontalAlignment="Right" Opacity="0">
                                 <Rectangle Width="52" HorizontalAlignment="Right" IsHitTestVisible="False" Fill="{StaticResource FadeBaseBrush}" />

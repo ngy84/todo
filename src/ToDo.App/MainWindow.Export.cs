@@ -118,6 +118,7 @@ public sealed partial class MainWindow
 
         var dlg = new ContentDialog
         {
+            RequestedTheme = UiColors.Theme,
             Title = "CSV からタスクを追加", Content = new ScrollViewer { Content = panel, MaxHeight = 420 },
             PrimaryButtonText = "追加", CloseButtonText = "キャンセル", DefaultButton = ContentDialogButton.Primary, XamlRoot = Root.XamlRoot,
         };
@@ -178,6 +179,7 @@ public sealed partial class MainWindow
 
         var dlg = new ContentDialog
         {
+            RequestedTheme = UiColors.Theme,
             Title = "Markdown で出力", Content = panel, PrimaryButtonText = "ファイルに保存…", SecondaryButtonText = "クリップボードにコピー",
             CloseButtonText = "キャンセル", DefaultButton = ContentDialogButton.Primary, XamlRoot = Root.XamlRoot,
         };

@@ -127,6 +127,7 @@ public static class SettingsDialog
 
         dialog = new ContentDialog
         {
+            RequestedTheme = UiColors.Theme,
             Title = "設定",
             Content = new ScrollViewer { Content = content, MaxHeight = DialogLayout.MaxContentHeight(xamlRoot, 560), VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
             CloseButtonText = "閉じる",
@@ -338,6 +339,7 @@ public static class SettingsDialog
             var created = info.CreatedUtc.ToLocalTime().ToString("yyyy/M/d HH:mm", CultureInfo.GetCultureInfo("ja-JP"));
             var confirm = await new ContentDialog
             {
+                RequestedTheme = UiColors.Theme,
                 Title = "バックアップから復元しますか?",
                 Content = new TextBlock
                 {
@@ -380,6 +382,7 @@ public static class SettingsDialog
     private static async Task Message(XamlRoot xamlRoot, string title, string text) =>
         await new ContentDialog
         {
+            RequestedTheme = UiColors.Theme,
             Title = title,
             Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
             CloseButtonText = "OK", XamlRoot = xamlRoot,

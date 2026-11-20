@@ -43,7 +43,7 @@ public class ThemeRulesTests
     {
         Assert.Equal(6, ThemeRules.Presets.Count);
         Assert.Equal(6, ThemeRules.Presets.Select(ThemeRules.PresetLabel).Distinct().Count());
-        Assert.Equal("ホワイト", ThemeRules.PresetLabel(ThemePreset.White));
+        Assert.Equal("スタンダード", ThemeRules.PresetLabel(ThemePreset.White));
         Assert.Equal(3, ThemeRules.Modes.Select(ThemeRules.ModeLabel).Distinct().Count());
     }
 
@@ -61,6 +61,7 @@ public class ThemeRulesTests
     {
         var light = ThemeRules.Resolve(ThemePreset.White, false);
         Assert.Equal("#FFFFFF", light.Page);
+        Assert.Equal("#F3F3F3", light.Layer);   // 左ペインは薄いグレーにして、中央との境が分かるようにする
         Assert.Null(light.Accent);
         Assert.Equal("#202020", ThemeRules.Resolve(ThemePreset.White, true).Page);
     }
@@ -108,7 +109,7 @@ public class ThemeRulesTests
     public void Accent_IsDistinguishable_AndCarriesReadableText(ThemePreset preset, bool dark)
     {
         var c = ThemeRules.Resolve(preset, dark);
-        if (c.Accent == null) return;       // ホワイトはシステムの色
+        if (c.Accent == null) return;       // スタンダードはシステムの色
         Assert.True(ContrastRules.Ratio(c.Accent, c.Page) >= ContrastRules.ComponentAA, $"アクセント/背景 {ContrastRules.Ratio(c.Accent, c.Page):F2}");
         Assert.True(ContrastRules.Ratio(c.Accent, c.Layer) >= ContrastRules.ComponentAA, $"アクセント/レイヤー {ContrastRules.Ratio(c.Accent, c.Layer):F2}");
         Assert.True(ContrastRules.Ratio(c.AccentText, c.Accent) >= ContrastRules.TextAA, $"アクセント上の文字 {ContrastRules.Ratio(c.AccentText, c.Accent):F2}");
@@ -125,9 +126,9 @@ public class ThemeRulesTests
     }
 
     [Fact]
-    public void Layer_DiffersFromPage_ForTintedPresets()
+    public void Layer_DiffersFromPage_ForAllPresets()
     {
-        foreach (var p in ThemeRules.Presets.Where(p => p != ThemePreset.White))
+        foreach (var p in ThemeRules.Presets)
             foreach (var dark in new[] { false, true })
             {
                 var c = ThemeRules.Resolve(p, dark);

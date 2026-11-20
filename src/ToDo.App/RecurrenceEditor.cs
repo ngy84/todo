@@ -204,6 +204,7 @@ public static class RecurrenceEditor
 
         var dlg = new ContentDialog
         {
+            RequestedTheme = UiColors.Theme,
             Title = "繰り返しの設定",
             Content = new ScrollViewer { Content = content, MaxHeight = DialogLayout.MaxContentHeight(xamlRoot, 560), VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
             PrimaryButtonText = "保存",

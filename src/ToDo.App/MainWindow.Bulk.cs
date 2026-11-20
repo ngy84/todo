@@ -74,6 +74,7 @@ public sealed partial class MainWindow
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(combo, "移動先のセクション");
         var dlg = new ContentDialog
         {
+            RequestedTheme = UiColors.Theme,
             Title = $"選択した {VM.SelectedCount} 件の移動先", Content = combo, PrimaryButtonText = "移動", CloseButtonText = "キャンセル",
             DefaultButton = ContentDialogButton.Primary, XamlRoot = Root.XamlRoot,
         };
@@ -193,6 +194,7 @@ public sealed partial class MainWindow
 
         var dlg = new ContentDialog
         {
+            RequestedTheme = UiColors.Theme,
             Title = "複数のタスクを追加", Content = panel, PrimaryButtonText = "追加", CloseButtonText = "キャンセル",
             DefaultButton = ContentDialogButton.Primary, XamlRoot = Root.XamlRoot,
         };

@@ -8,7 +8,7 @@ namespace ToDo.App;
 
 /// <summary>
 /// テーマ(モード + 配色プリセット。M12。D-028)の適用。
-/// モードは <c>Root.RequestedTheme</c>、背景・ペインの色はプリセットの色を直接設定する(ホワイトは元の見た目に戻す)。
+/// モードは <c>Root.RequestedTheme</c>、背景・ペインの色はプリセットの色を直接設定する(スタンダードは元の見た目に戻す)。
 /// アクセント色は Application のリソースで、起動時にだけ設定できる(<see cref="ThemeManager"/>)ので、変更は次回起動時に反映される。
 /// 行のホバーの色はシステムの半透明の強調をそのまま使うため、「…」のフェードの色(<c>ConfigureFadeBrushes</c>)と必ず一致する。
 /// </summary>
@@ -17,7 +17,7 @@ public sealed partial class MainWindow
     private ThemeMode _themeMode = ThemeMode.System;
     private ThemePreset _themePreset = ThemePreset.White;
     private ThemeColors? _theme;
-    private Brush? _overlayBrush;                 // 全面オーバーレイ(狭い幅の左ナビ・詳細)の背景。ホワイト以外はプリセットの背景
+    private Brush? _overlayBrush;                 // 全面オーバーレイ(狭い幅の左ナビ・詳細)の背景。スタンダード以外はプリセットの背景
     internal bool ThemeApplied { get; private set; }
 
     internal ThemeMode ThemeModeValue => _themeMode;
@@ -40,8 +40,10 @@ public sealed partial class MainWindow
 
         var dark = ThemeRules.IsDark(mode, SystemIsDark());
         _theme = ThemeRules.Resolve(preset, dark);
+        // コードで取るブラシ・ダイアログのテーマは、システムではなく、いまの(ライト/ダークの)テーマに合わせる
+        UiColors.Theme = dark ? ElementTheme.Dark : ElementTheme.Light;
 
-        // ホワイトも含め、すべてのプリセットで背景・ペインの色を明示する(ThemeResource のブラシは、ライトで解決されたものが残って、
+        // スタンダードも含め、すべてのプリセットで背景・ペインの色を明示する(ThemeResource のブラシは、ライトで解決されたものが残って、
         // ダークのモードで左ペインが灰色になる/背景を塗らないと下地の白が出て文字が読めなくなる)
         var page = UiColors.Brush(_theme.Page);
         var layer = UiColors.Brush(_theme.Layer);
@@ -59,6 +61,7 @@ public sealed partial class MainWindow
         ApplyTitleBarTheme();
         ConfigureFadeBrushes();
         ApplyPaneLayout();
+        RebuildBoard();     // かんばんの見出し・カードの枠線は、作るときの色なので作り直す
     }
 
     // ───────── グループの色 ─────────
@@ -85,7 +88,7 @@ public sealed partial class MainWindow
 
         var dlg = new ContentDialog
         {
-            Title = $"「{group.Name}」の色", Content = grid, PrimaryButtonText = "OK", CloseButtonText = "キャンセル",
+            Title = $"「{group.Name}」の色", Content = grid, RequestedTheme = UiColors.Theme, PrimaryButtonText = "OK", CloseButtonText = "キャンセル",
             DefaultButton = ContentDialogButton.Primary, XamlRoot = Root.XamlRoot,
         };
         if (await dlg.ShowAsync() != ContentDialogResult.Primary || grid.SelectedIndex < 0) return;

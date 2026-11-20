@@ -22,7 +22,7 @@ public enum ThemePreset
 }
 
 /// <summary>
-/// プリセットの、ライト / ダークそれぞれの色(<c>#RRGGBB</c>)。<see cref="Accent"/> が null のときは、Windows のアクセント色をそのまま使う(ホワイト)。
+/// プリセットの、ライト / ダークそれぞれの色(<c>#RRGGBB</c>)。<see cref="Accent"/> が null のときは、Windows のアクセント色をそのまま使う(スタンダード)。
 /// 行のホバーの色は、システムの半透明の強調(行の背景と「…」のフェードが必ず同じ色になる)をそのまま使うので、ここには含めない。
 /// </summary>
 /// <param name="Page">ウィンドウ(一覧・中央)の背景。</param>
@@ -72,7 +72,7 @@ public static class ThemeRules
 
     public static string PresetToString(ThemePreset preset) => preset.ToString().ToLowerInvariant();
 
-    /// <summary>設定の値からプリセットへ。未設定・不正な値は「ホワイト」。</summary>
+    /// <summary>設定の値からプリセットへ。未設定・不正な値は「スタンダード」。</summary>
     public static ThemePreset ParsePreset(string? value) =>
         Enum.TryParse<ThemePreset>((value ?? "").Trim(), ignoreCase: true, out var p) && Enum.IsDefined(p) ? p : ThemePreset.White;
 
@@ -83,7 +83,7 @@ public static class ThemeRules
         ThemePreset.Mint => "ミント",
         ThemePreset.Lavender => "ラベンダー",
         ThemePreset.Slate => "スレート",
-        _ => "ホワイト",
+        _ => "スタンダード",
     };
 
     /// <summary>暗い配色で表示するか(モードがシステムなら、システムの設定に従う)。</summary>
@@ -99,7 +99,7 @@ public static class ThemeRules
     {
         var (page, layer, accent) = (preset, dark) switch
         {
-            (ThemePreset.White, false) => ("#FFFFFF", "#FFFFFF", (string?)null),
+            (ThemePreset.White, false) => ("#FFFFFF", "#F3F3F3", (string?)null),
             (ThemePreset.White, true) => ("#202020", "#2A2A2A", null),
             (ThemePreset.Warm, false) => ("#FBF6EE", "#F4EAD9", "#A94A12"),
             (ThemePreset.Warm, true) => ("#2A2420", "#352D26", "#F0A06A"),

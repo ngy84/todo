@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         var dark = Root.ActualTheme == ElementTheme.Dark;
         var page = ThemeColor("ApplicationPageBackgroundThemeBrush", dark ? Color.FromArgb(255, 0x20, 0x20, 0x20) : Colors.White);
         var layer = ThemeColor("LayerFillColorDefaultBrush", dark ? Color.FromArgb(0x4C, 0x3A, 0x3A, 0x3A) : Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF));
-        // すべてのプリセット(ホワイトも)でウィンドウ・ペインの背景を直接設定しているので、その色(不透明)に合わせる(M12)
+        // すべてのプリセット(スタンダードも)でウィンドウ・ペインの背景を直接設定しているので、その色(不透明)に合わせる(M12)
         if (_theme is { } t && UiColors.TryParse(t.Page, out var tp) && UiColors.TryParse(t.Layer, out var tl))
         {
             page = tp;
@@ -38,6 +38,15 @@ public sealed partial class MainWindow
         // 「…」ボタンの背景(想定の見た目: 行の上に薄い角丸の背景)。明るいテーマは薄い黒、暗いテーマは薄い白
         if (Root.Resources.TryGetValue("MoreRestBrush", out var rest) && rest is SolidColorBrush restBrush)
             restBrush.Color = dark ? Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x1A, 0, 0, 0);
+
+        // 期限切れ・今日の文字色。ダークの背景(#202020 など)で十分なコントラストになる明るい色にする
+        SetBrushColor("OverdueTextBrush", dark ? Color.FromArgb(255, 0xFF, 0x6E, 0x6E) : Color.FromArgb(255, 0xD1, 0x34, 0x38));
+        SetBrushColor("TodayTextBrush", dark ? Color.FromArgb(255, 0xF2, 0xA6, 0x3A) : Color.FromArgb(255, 0xC7, 0x77, 0x00));
+    }
+
+    private void SetBrushColor(string key, Color color)
+    {
+        if (Root.Resources.TryGetValue(key, out var v) && v is SolidColorBrush b) b.Color = color;
     }
 
     private void SetFade(string key, Color color)
@@ -48,6 +57,7 @@ public sealed partial class MainWindow
         brush.GradientStops[2].Color = color;
     }
 
+    // いまのテーマ(Root の RequestedTheme。システムとは限らない)で解決する
     private static Color ThemeColor(string brushKey, Color fallback) =>
-        Application.Current.Resources.TryGetValue(brushKey, out var v) && v is SolidColorBrush b ? b.Color : fallback;
+        UiColors.ThemeBrush(brushKey, new SolidColorBrush(fallback)) is SolidColorBrush b ? b.Color : fallback;
 }

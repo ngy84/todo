@@ -23,9 +23,30 @@ public static class UiColors
         return true;
     }
 
-    /// <summary>テーマリソースのブラシを取得する。見つからなければ fallback を返す。</summary>
-    public static Brush ThemeBrush(string key, Brush fallback) =>
-        Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(key, out var v) && v is Brush b ? b : fallback;
+    /// <summary>
+    /// いま使っているテーマ(ライト / ダーク。<c>MainWindow.ApplyTheme</c> が設定する。起動直後は Default)。
+    /// <c>Application.Resources</c> の検索は「アプリのテーマ(システムの設定)」で解決されるため、モードを設定画面で
+    /// ライト/ダークに固定したときに食い違う。コードで取る色とダイアログの <c>RequestedTheme</c> には、この値を使う。
+    /// </summary>
+    public static Microsoft.UI.Xaml.ElementTheme Theme { get; set; } = Microsoft.UI.Xaml.ElementTheme.Default;
+
+    /// <summary>テーマリソースのブラシを、いまのテーマ(<see cref="Theme"/>)で取得する。見つからなければ fallback を返す。</summary>
+    public static Brush ThemeBrush(string key, Brush fallback)
+    {
+        var res = Microsoft.UI.Xaml.Application.Current.Resources;
+        if (Theme != Microsoft.UI.Xaml.ElementTheme.Default && Find(res, key, Theme.ToString()) is Brush themed) return themed;
+        return res.TryGetValue(key, out var v) && v is Brush b ? b : fallback;
+    }
+
+    // 辞書(と、結合された辞書)の ThemeDictionaries["Light" / "Dark"] から、key を探す
+    private static object? Find(Microsoft.UI.Xaml.ResourceDictionary dict, string key, string theme)
+    {
+        if (dict.ThemeDictionaries.TryGetValue(theme, out var td) && td is Microsoft.UI.Xaml.ResourceDictionary themeDict
+            && themeDict.TryGetValue(key, out var found)) return found;
+        foreach (var merged in dict.MergedDictionaries)
+            if (Find(merged, key, theme) is { } r) return r;
+        return null;
+    }
 
     public static SolidColorBrush Brush(string? hex) =>
         new(TryParse(hex, out var c) ? c : Colors.Gray);

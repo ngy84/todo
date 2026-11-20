@@ -21,7 +21,7 @@ try {
 
     # ── 寸法(V-100) ──
     $b = Rect-Of (Burger)
-    Check "V-100e" (([int]$b.Width -eq 32) -and ([int]$b.Height -eq 32)) "ハンバーガーは 32 x 32: $([int]$b.Width) x $([int]$b.Height)"
+    Check "V-100e" (([int]$b.Width -eq 28) -and ([int]$b.Height -eq 28)) "ハンバーガーは 28 x 28: $([int]$b.Width) x $([int]$b.Height)"
     $views = Find-El -Id "SmartViewList" -Timeout 2
     $firstView = (Rect-Of $views).Y
     Check "V-100f" (($b.Y + $b.Height - $win.Y) -le 40) "ハンバーガーの下端がタイトルバーの高さ(約 32)に収まる: 下端=$([int]($b.Y + $b.Height - $win.Y))"
@@ -43,7 +43,7 @@ try {
     # レールのアイコンボタンの大きさ・位置
     $rail = @("今日", "期限切れ", "フラグ付き", "すべて") | ForEach-Object { Rect-Of (Find-El -Name $_ -Type $CT::Button -Timeout 2) }
     $setRail = Rect-Of (Find-El -Name "設定(レール)" -Type $CT::Button -Timeout 2)
-    Check "V-100k" ((@($rail + $setRail | Where-Object { [int]$_.Width -eq 32 -and [int]$_.Height -eq 32 }).Count -eq 5)) "レールのアイコンボタン(今日〜設定)は 5 つとも 32 x 32: $((@($rail + $setRail) | ForEach-Object { "$([int]$_.Width)x$([int]$_.Height)" }) -join ' ')"
+    Check "V-100k" ((@($rail + $setRail | Where-Object { [int]$_.Width -eq 28 -and [int]$_.Height -eq 28 }).Count -eq 5)) "レールのアイコンボタン(今日〜設定)は 5 つとも 28 x 28: $((@($rail + $setRail) | ForEach-Object { "$([int]$_.Width)x$([int]$_.Height)" }) -join ' ')"
     $centerBurger = $pos1.X + $pos1.Width / 2; $centerRail = $rail[0].X + $rail[0].Width / 2
     Check "V-100l" ([Math]::Abs($centerBurger - $centerRail) -le 2) "ハンバーガーの中心がレールのボタンの中心と同じ縦線上: $([int]$centerBurger) / $([int]$centerRail)"
     # レールのボタンも非アクティブで形が見える(「フラグ付き」は選択されていない)

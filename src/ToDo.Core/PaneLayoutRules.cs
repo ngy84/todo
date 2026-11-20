@@ -32,7 +32,7 @@ public static class PaneLayoutRules
     public const double NavWidth = 260;
 
     /// <summary>左ナビを折りたたんだとき(アイコンのみのレール)の幅。</summary>
-    public const double NavRailWidth = 56;
+    public const double NavRailWidth = 36;
 
     /// <summary>左ナビを全面オーバーレイとして開くときの幅(ウィンドウが狭ければウィンドウ幅まで)。</summary>
     public const double NavOverlayWidth = 280;

@@ -22,7 +22,7 @@ public sealed partial class MainWindow
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleDragRegion);                       // ドラッグ領域。ハンバーガーはこの外にあるので、クリックできる
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;   // 標準の高さ(32 DIP)。ハンバーガーもこの高さに合わせる
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;   // 標準の高さ(32 DIP)。ハンバーガーは 28 DIP で、上下に 2 DIP の余白
         _titleBarCustom = true;
 
         Root.Loaded += (_, _) => UpdateTitleBarInsets();

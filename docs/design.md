@@ -159,5 +159,9 @@ v0.7.5〜v0.7.11 の追加メモは docs/archive/design-history.md(通常は読�
 - Core: `ThemeRules`(`ThemeMode` / `ThemePreset` / `ThemeColors` / `Resolve` / `Shades`)、`ContrastRules`、`GroupColorRules`。Data: `SettingKeys.ThemeMode` / `ThemePreset`、`TodoService.SetGroupColorAsync`。
 - App: `MainWindow.Theme.cs`(`ApplyTheme`・グループの色の選択)、`ThemeManager`(起動時のアクセント色)、設定画面の「テーマ」「配色」、`NavNode.Color` / `DotText` / `ColorBrush`。
 
+## v0.12.2〜v0.12.3 の追加(ダークモードの点検・余白。D-028・D-029)
+- App: `UiColors.Theme`(`ApplyTheme` が設定する Light / Dark)と、それで解決する `UiColors.ThemeBrush`(`ThemeDictionaries` を再帰探索)。`MainWindow.Fade.cs` の `ThemeColor` も同じ経路。ContentDialog・Flyout は `RequestedTheme = UiColors.Theme`。期限切れ・今日の文字色は `MainWindow.xaml` の `OverdueTextBrush` / `TodayTextBrush`(`ConfigureFadeBrushes` がライト/ダークで切替)、かんばんのカードは `KanbanCard.xaml` の ThemeDictionaries。`ApplyTheme` の最後で `RebuildBoard()`。
+- Core: `ThemeRules.Resolve` のスタンダード(ライト)の `Layer` を `#F3F3F3` に。`PaneLayoutRules.NavRailWidth` = 36。ハンバーガー・レールのボタンは 28 x 28 DIP(`MainWindow.xaml`)。
+
 ## v0.12.0 の追加(独自のタイトルバー。D-029)
 - `MainWindow.xaml`: `Root` を 2 行(`TitleBarGrid` / `ContentGrid`)に。`MainWindow.TitleBar.cs`: `ConfigureTitleBar` / `UpdateTitleBarInsets` / `ApplyTitleBarTheme`(`ApplyTheme` から呼ぶ)/ `NavToggle_Click`。

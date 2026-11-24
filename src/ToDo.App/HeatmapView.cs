@@ -37,6 +37,9 @@ public sealed class HeatmapView : UserControl
     private bool _pendingScroll;
     private bool _syncing;
 
+    /// <summary>件数のあるマスをクリックしたとき(その日のタスクへ絞り込む。D-032)。引数は日付と件数。</summary>
+    public event Action<DateTime, int>? CellClicked;
+
     /// <summary>ユーザーが横にスクロールしたとき(2 つのヒートマップのスクロールをそろえるため)。</summary>
     public event Action<double>? Scrolled;
 
@@ -148,7 +151,16 @@ public sealed class HeatmapView : UserControl
                 Canvas.SetTop(rect, MonthRow + row * Step);
                 var tip = $"{cell.Date:yyyy/M/d}({WeekStartRules.ShortLabel(cell.Date.DayOfWeek)}) {_unitLabel} {count} 件" + (cell.IsToday ? "(今日)" : "");
                 ToolTipService.SetToolTip(rect, tip);
-                if (count > 0) AutomationProperties.SetName(rect, tip);       // 0 件のマスは名前を付けない(数が多いため)
+                if (count > 0)
+                {
+                    // 0 件のマスは名前もクリックも付けない(数が多いため)。件数のあるマスのクリックで、その日のタスクを表示する(D-032)
+                    var date = cell.Date;
+                    var n = count;
+                    tip += "。クリックでその日のタスクを表示";
+                    ToolTipService.SetToolTip(rect, tip);
+                    AutomationProperties.SetName(rect, tip);
+                    rect.Tapped += (_, _) => CellClicked?.Invoke(date, n);
+                }
                 _canvas.Children.Add(rect);
             }
         }

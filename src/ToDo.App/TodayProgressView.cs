@@ -21,6 +21,17 @@ public sealed class TodayProgressView : UserControl
     private readonly TextBlock _caption = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _bars = new() { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Left };
 
+    private readonly Button _ringButton = new();
+
+    /// <summary>リングをクリックしたとき(「今日」では未完了だけの表示の切り替え、「ふりかえり」では「今日」ビューへ。D-032)。</summary>
+    public event Action? RingClicked;
+
+    /// <summary>完了のある日の棒をクリックしたとき(その日に完了したタスクへ絞り込む。D-032)。</summary>
+    public event Action<DateTime>? DayClicked;
+
+    /// <summary>リングのツールチップ(クリックで何が起きるか。置き場所によって変わる)。</summary>
+    public string RingHint { get; set; } = "";
+
     private TodayProgress _progress;
     private IReadOnlyList<DayCount> _daily = Array.Empty<DayCount>();
     private bool _hasData;
@@ -37,13 +48,17 @@ public sealed class TodayProgressView : UserControl
         _caption.Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
         ringHost.Children.Add(_ring);
         ringHost.Children.Add(_ringText);
+        _ringButton.Content = ringHost;
+        ApplyFlatButton(_ringButton);
+        _ringButton.CornerRadius = new CornerRadius(32);
+        _ringButton.Click += (_, _) => RingClicked?.Invoke();
 
         AutomationProperties.SetName(_bars, "直近 7 日の完了数");
         var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 4 };
         right.Children.Add(_caption);
         right.Children.Add(_bars);
         Grid.SetColumn(right, 1);
-        _root.Children.Add(ringHost);
+        _root.Children.Add(_ringButton);
         _root.Children.Add(right);
         AutomationProperties.SetName(_root, "今日の消化状況");
         Content = _root;
@@ -76,6 +91,8 @@ public sealed class TodayProgressView : UserControl
         _caption.Text = p.Caption;
         _caption.Foreground = primary;
         AutomationProperties.SetName(_root, "今日の消化状況 " + p.Caption);
+        ToolTipService.SetToolTip(_ringButton, RingHint);
+        AutomationProperties.SetName(_ringButton, "進捗リング " + p.Caption + (RingHint.Length > 0 ? "。" + RingHint : ""));
 
         var max = _daily.Count == 0 ? 0 : _daily.Max(d => d.Count);
         _bars.Children.Clear();
@@ -109,9 +126,36 @@ public sealed class TodayProgressView : UserControl
             col.Children.Add(barArea);
             col.Children.Add(label);
             var tip = $"{d.Date:M/d}({WeekStartRules.ShortLabel(d.Date.DayOfWeek)}) 完了 {d.Count} 件" + (isToday ? "(今日)" : "");
-            ToolTipService.SetToolTip(col, tip);
-            AutomationProperties.SetName(col, tip);
-            _bars.Children.Add(col);
+            if (d.Count > 0)
+            {
+                // 完了のある日は、クリック(キーボードの Enter / Space も)でその日に完了したタスクへ絞り込む(D-032)
+                var date = d.Date;
+                var button = new Button { Content = col };
+                ApplyFlatButton(button);
+                button.Click += (_, _) => DayClicked?.Invoke(date);
+                tip += "。クリックでその日に完了したタスクを表示";
+                ToolTipService.SetToolTip(button, tip);
+                AutomationProperties.SetName(button, tip);
+                _bars.Children.Add(button);
+            }
+            else
+            {
+                ToolTipService.SetToolTip(col, tip);
+                AutomationProperties.SetName(col, tip);
+                _bars.Children.Add(col);
+            }
         }
+    }
+
+    /// <summary>枠・余白のない、押すと薄く反応するだけのボタンにする(棒・リングを押せるようにするため)。</summary>
+    private static void ApplyFlatButton(Button b)
+    {
+        b.Padding = new Thickness(0);
+        b.MinWidth = 0;
+        b.MinHeight = 0;
+        b.BorderThickness = new Thickness(0);
+        b.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        b.HorizontalContentAlignment = HorizontalAlignment.Center;
+        b.CornerRadius = new CornerRadius(4);
     }
 }

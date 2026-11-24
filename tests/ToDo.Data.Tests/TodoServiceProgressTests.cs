@@ -213,4 +213,75 @@ public sealed class TodoServiceProgressTests : IDisposable
         var m = await _svc.GetPlannedCountsAsync(day.AddDays(-7), day.AddDays(28));
         Assert.Equal(new[] { day.AddDays(-7), day, day.AddDays(28) }, m.Keys.OrderBy(x => x).ToArray());
     }
+
+    // ───────── 日付での絞り込み(D-032) ─────────
+
+    private async Task<List<string>> Titles(TaskFilter f) =>
+        (await _svc.QueryTasksAsync(f)).Select(t => t.Title).OrderBy(x => x).ToList();
+
+    [Fact]
+    public async Task CompletedOn_ReturnsOnlyTasksCompletedThatLocalDay_AndMatchesTheHeatmapCount()
+    {
+        var a = await _svc.CreateInboxTaskAsync("a", today: false);
+        var b = await _svc.CreateInboxTaskAsync("b", today: false);
+        var c = await _svc.CreateInboxTaskAsync("c", today: false);
+        var d = await _svc.CreateInboxTaskAsync("d", today: false);
+        // ローカル = UTC + 9。ローカル 11/24 00:00:30 に a、23:59:30 に b、11/23 23:59 に c、11/25 00:00:10 に d
+        _utc = new DateTime(2026, 11, 23, 15, 0, 30, DateTimeKind.Utc); await _svc.CompleteTaskAsync(a.Id);
+        _utc = new DateTime(2026, 11, 24, 14, 59, 30, DateTimeKind.Utc); await _svc.CompleteTaskAsync(b.Id);
+        _utc = new DateTime(2026, 11, 23, 14, 59, 0, DateTimeKind.Utc); await _svc.CompleteTaskAsync(c.Id);
+        _utc = new DateTime(2026, 11, 24, 15, 0, 10, DateTimeKind.Utc); await _svc.CompleteTaskAsync(d.Id);
+        _utc = new DateTime(2026, 11, 24, 3, 0, 0, DateTimeKind.Utc);   // 現在: ローカル 11/24 12:00
+
+        var day = new DateTime(2026, 11, 24);
+        Assert.Equal(new List<string> { "a", "b" }, await Titles(new TaskFilter { CompletedOn = day }));
+        var counts = await _svc.GetCompletedCountsAsync(day, day);
+        Assert.Equal(2, counts[day]);                                              // ヒートマップの件数と一覧が一致する
+        Assert.Equal(new List<string> { "c" }, await Titles(new TaskFilter { CompletedOn = day.AddDays(-1) }));
+        Assert.Empty(await Titles(new TaskFilter { CompletedOn = day.AddDays(5) }));
+    }
+
+    [Fact]
+    public async Task CompletedOn_ExcludesReopened_AndIgnoresHideDone()
+    {
+        var a = await _svc.CreateInboxTaskAsync("a", today: false);
+        var b = await _svc.CreateInboxTaskAsync("b", today: false);
+        await _svc.CompleteTaskAsync(a.Id);
+        await _svc.CompleteTaskAsync(b.Id);
+        await _svc.ReopenTaskAsync(b.Id);
+        var day = Local.Date;
+        Assert.Equal(new List<string> { "a" }, await Titles(new TaskFilter { CompletedOn = day }));
+    }
+
+    [Fact]
+    public async Task PlannedOn_UnionOfDueAndTodayOn_IncludesDone_AndMatchesTheHeatmapCount()
+    {
+        var day = Local.Date;
+        var due = await _svc.CreateInboxTaskAsync("due", today: false);
+        await _svc.SetDueAsync(due.Id, day.AddHours(9), true);
+        await _svc.CreateInboxTaskAsync("mark", today: true);
+        var both = await _svc.CreateInboxTaskAsync("both", today: true);
+        await _svc.SetDueAsync(both.Id, day, false);
+        var split = await _svc.CreateInboxTaskAsync("split", today: true);
+        await _svc.SetDueAsync(split.Id, day.AddDays(3), false);
+        var done = await _svc.CreateInboxTaskAsync("done", today: false);
+        await _svc.SetDueAsync(done.Id, day, false);
+        await _svc.CompleteTaskAsync(done.Id);
+        await _svc.CreateInboxTaskAsync("none", today: false);
+
+        Assert.Equal(new List<string> { "both", "done", "due", "mark", "split" }, await Titles(new TaskFilter { PlannedOn = day }));
+        Assert.Equal(5, (await _svc.GetPlannedCountsAsync(day, day))[day]);        // ヒートマップの件数と一覧が一致する
+        Assert.Equal(new List<string> { "split" }, await Titles(new TaskFilter { PlannedOn = day.AddDays(3) }));
+        Assert.Empty(await Titles(new TaskFilter { PlannedOn = day.AddDays(1) }));
+    }
+
+    [Fact]
+    public async Task DayFilter_CombinesWithKeyword()
+    {
+        var a = await _svc.CreateInboxTaskAsync("apple", today: false);
+        var b = await _svc.CreateInboxTaskAsync("banana", today: false);
+        await _svc.CompleteTaskAsync(a.Id);
+        await _svc.CompleteTaskAsync(b.Id);
+        Assert.Equal(new List<string> { "apple" }, await Titles(new TaskFilter { CompletedOn = Local.Date, Keyword = "app" }));
+    }
 }

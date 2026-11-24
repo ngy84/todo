@@ -213,6 +213,14 @@ public partial class MainViewModel : ObservableObject
             Keyword = Keyword,
             HideDone = HideDone,
         };
+        if (_activeDay is { } day)
+        {
+            // 日付での絞り込み(D-032): 「すべて」の範囲で、その日に完了した / その日が予定のタスクだけ(完了を隠す設定は使わない)
+            f.View = SmartView.All;
+            f.HideDone = false;
+            if (day.Kind == DayFilterKind.Completed) f.CompletedOn = day.Date; else f.PlannedOn = day.Date;
+            return f;
+        }
         if (ShowKanban && CurrentGroupId is { } gid)
         {
             // かんばん: グループの全セクションのタスクを列内の並び順で取得する
@@ -229,6 +237,7 @@ public partial class MainViewModel : ObservableObject
 
     private string BuildHeader()
     {
+        if (_activeDay is { } day) return DayFilterRules.Title(day.Kind, day.Date);
         if (ShowKanban && Nodes.FirstOrDefault(x => x.Id == CurrentGroupId) is { } kg) return kg.Name + " — かんばん";
         if (SelectedView is { } v) return v.Name;
         if (CurrentSection is { } s)
@@ -268,7 +277,7 @@ public partial class MainViewModel : ObservableObject
         ShowLocation = showLocation;
         HeaderText = BuildHeader();
         // 「今日」「すべて」からも追加できる(未分類へ。D-025)。期限切れ・フラグ付きでは追加できない
-        CanQuickAdd = CurrentSection != null || CurrentGroupNode != null || SelectedView?.View is SmartView.Today or SmartView.All;
+        CanQuickAdd = _activeDay == null && (CurrentSection != null || CurrentGroupNode != null || SelectedView?.View is SmartView.Today or SmartView.All);
 
         SelectedTask = Tasks.FirstOrDefault(t => t.Id == keep);
         if (SelectedTask == null) await LoadDetailAsync(null);
@@ -336,6 +345,53 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>進捗・日別の完了数を表示用に更新した(ウィンドウが描き直す)。</summary>
     public event Action? TodayProgressUpdated;
+
+    // ───────── 日付での絞り込み(M13・M16 のクリック。D-032) ─────────
+
+    private sealed record DayFilter(DayFilterKind Kind, DateTime Date, SmartView ReturnView);
+
+    private DayFilter? _activeDay;
+    private bool _keepDayFilter;
+
+    /// <summary>日付で絞り込み中か(一覧の上にバナー「解除」を出し、完了を隠す・追加欄は使えない)。</summary>
+    public bool HasDayFilter => _activeDay != null;
+    public bool NoDayFilter => _activeDay == null;
+    public string DayFilterBanner => _activeDay == null ? "" : DayFilterRules.Banner(_activeDay.ReturnView);
+
+    private void NotifyDayFilter()
+    {
+        OnPropertyChanged(nameof(HasDayFilter));
+        OnPropertyChanged(nameof(NoDayFilter));
+        OnPropertyChanged(nameof(DayFilterBanner));
+    }
+
+    /// <summary>
+    /// 指定した日の、完了した / 予定のタスクだけに絞って、「すべて」の一覧に表示する。戻る先は、開いたビュー
+    /// (「ふりかえり」か「今日」。他のビューからは「今日」)。ほかのビュー・グループを選ぶと絞り込みは外れる。
+    /// </summary>
+    public async Task ShowDayAsync(DayFilterKind kind, DateTime date)
+    {
+        _activeDay = new DayFilter(kind, date.Date, DayFilterRules.ReturnViewFor(SelectedView?.View));
+        NotifyDayFilter();
+        var all = SmartViews.First(v => v.View == SmartView.All);
+        if (ReferenceEquals(SelectedView, all)) await ReloadTasksAsync();
+        else
+        {
+            _keepDayFilter = true;      // ビューの切り替え(OnSelectedViewChanged)で絞り込みを外さない
+            SelectedView = all;
+        }
+    }
+
+    /// <summary>日付での絞り込みを外して、戻る先のビュー(「ふりかえり」/「今日」)を開く。</summary>
+    public async Task ClearDayFilterAsync()
+    {
+        if (_activeDay is not { } day) return;
+        _activeDay = null;
+        NotifyDayFilter();
+        var target = SmartViews.First(v => v.View == day.ReturnView);
+        if (ReferenceEquals(SelectedView, target)) await ReloadTasksAsync();
+        else SelectedView = target;
+    }
 
     // ───────── 「ふりかえり」ビュー(M16。D-031) ─────────
 
@@ -454,6 +510,7 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedNodeChanged(NavNode? value)
     {
+        if (_activeDay != null) { _activeDay = null; NotifyDayFilter(); }
         // ツリーとスマートビューは排他的に選択する
         if (value != null && SelectedView != null) SelectedView = null;
         if (value != null) SaveLastView();
@@ -464,6 +521,8 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedViewChanged(SmartViewItem? value)
     {
+        if (_keepDayFilter) _keepDayFilter = false;
+        else if (_activeDay != null) { _activeDay = null; NotifyDayFilter(); }
         if (value != null && SelectedNode != null) SelectedNode = null;
         if (value != null) SaveLastView();
         NotifyKanbanState();

@@ -288,10 +288,20 @@
                                   Click="KanbanToggle_Click" AutomationProperties.Name="かんばん表示" />
                     <Button x:Name="OpenDetailButton" Content="詳細を開く" Visibility="Collapsed" Click="OpenDetail_Click"
                             AutomationProperties.Name="詳細を開く" />
-                    <ToggleButton x:Name="HideDoneToggle" Content="完了を隠す" Click="HideDoneToggle_Click" />
+                    <ToggleButton x:Name="HideDoneToggle" Content="完了を隠す" IsEnabled="{x:Bind VM.NoDayFilter, Mode=OneWay}" Click="HideDoneToggle_Click" />
                 </StackPanel>
                 </ScrollViewer>
                 <!-- 今日の消化状況(M13。「今日」ビューだけ): 進捗リング + 直近 7 日の完了数の棒(コードで描く。MainWindow.Progress.cs) -->
+                <!-- 日付での絞り込み中(M13・M16 のクリック。D-032): 説明と「解除」。解除すると「ふりかえり」/「今日」に戻る -->
+                <Grid x:Name="DayFilterBannerPanel" Visibility="{x:Bind VM.HasDayFilter, Mode=OneWay}" ColumnSpacing="8" Padding="0,2,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{x:Bind VM.DayFilterBanner, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
+                    <Button Grid.Column="1" Content="解除" Click="DayFilterClear_Click" AutomationProperties.Name="日付での絞り込みを解除" />
+                </Grid>
                 <local:TodayProgressView x:Name="TodayProgressPanel" Visibility="{x:Bind VM.ShowTodayProgress, Mode=OneWay}" />
             </StackPanel>
             <TextBox x:Name="SearchBox" Grid.Row="1" Visibility="{x:Bind VM.ShowTaskTools, Mode=OneWay}" PlaceholderText="検索(タイトル・メモ・サブタスク・タグ)"

@@ -39,6 +39,12 @@ public class TaskFilter
     public TagMatchMode TagMode { get; set; } = TagMatchMode.Any;
     public string? Keyword { get; set; }
     public bool HideDone { get; set; }
+
+    /// <summary>指定すると、その日(ローカル日付)に完了したタスクだけに絞る(完了数の棒・ヒートマップのクリック。D-032)。</summary>
+    public DateTime? CompletedOn { get; set; }
+
+    /// <summary>指定すると、その日が予定のタスクだけに絞る(期限がその日 ∪ 今日のタスクに設定した日がその日。完了を含む)。</summary>
+    public DateTime? PlannedOn { get; set; }
 }
 
 /// <summary>期限の判定ルール(純粋関数)。時刻はすべてローカル時刻。</summary>

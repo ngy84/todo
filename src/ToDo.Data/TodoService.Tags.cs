@@ -196,6 +196,20 @@ public partial class TodoService
                 break;
         }
 
+        // 日付での絞り込み(D-032): 完了数の棒・ヒートマップのクリック。件数の数え方(GetCompletedCountsAsync / GetPlannedCountsAsync)と同じ規則
+        if (f.CompletedOn is { } completedOn)
+        {
+            var fromUtc = completedOn.Date - (now - _now());      // その日のローカル 0 時に当たる UTC
+            var toUtc = fromUtc.AddDays(1);
+            q = q.Where(t => t.CompletedAt != null && t.CompletedAt >= fromUtc && t.CompletedAt < toUtc && t.Status!.Kind == StatusKind.Done);
+        }
+        if (f.PlannedOn is { } plannedOn)
+        {
+            var d0 = plannedOn.Date;
+            var d1 = d0.AddDays(1);
+            q = q.Where(t => (t.DueDate != null && t.DueDate >= d0 && t.DueDate < d1) || (t.TodayOn != null && t.TodayOn >= d0 && t.TodayOn < d1));
+        }
+
         // 期限切れは未完了のみ。今日/フラグ付き/すべては HideDone に従う
         if (f.HideDone || f.View == SmartView.Overdue)
             q = q.Where(t => t.Status!.Kind != StatusKind.Done);

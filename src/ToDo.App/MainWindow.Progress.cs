@@ -17,6 +17,12 @@ public sealed partial class MainWindow
     {
         VM.TodayProgressUpdated += RenderTodayProgress;
         VM.ReviewUpdated += RenderReview;
+        // クリックでの絞り込み(D-032)
+        TodayProgressPanel.RingHint = "クリックで未完了のタスクだけ表示 / もう一度で元に戻す";
+        TodayProgressPanel.RingClicked += ToggleHideDoneFromRing;
+        TodayProgressPanel.DayClicked += async d => await Safe(() => VM.ShowDayAsync(DayFilterKind.Completed, d));
+        ReviewPanel.DayRequested += async (kind, d) => await Safe(() => VM.ShowDayAsync(kind, d));
+        ReviewPanel.OpenTodayRequested += () => VM.SelectedView = VM.SmartViews.First(v => v.View == SmartView.Today);
         var timer = DispatcherQueue.CreateTimer();
         timer.Interval = TimeSpan.FromSeconds(30);
         timer.Tick += async (_, _) =>
@@ -27,6 +33,17 @@ public sealed partial class MainWindow
         };
         timer.Start();
     }
+
+    /// <summary>「今日」ビューの進捗リングのクリック: 「完了を隠す」を切り替える(未完了のタスクだけ表示 / 元に戻す)。</summary>
+    private async void ToggleHideDoneFromRing()
+    {
+        HideDoneToggle.IsChecked = HideDoneToggle.IsChecked != true;
+        VM.HideDone = HideDoneToggle.IsChecked == true;
+        await Safe(() => VM.ReloadTasksAsync());
+    }
+
+    /// <summary>日付での絞り込みを解除して、「ふりかえり」/「今日」に戻る。</summary>
+    private async void DayFilterClear_Click(object sender, RoutedEventArgs e) => await Safe(() => VM.ClearDayFilterAsync());
 
     /// <summary>今日ビューの進捗リング・棒を、VM の値で描き直す。</summary>
     private void RenderTodayProgress()

@@ -60,6 +60,7 @@ public partial class SmartViewItem : ObservableObject
         SmartView.Today => "",     // カレンダー
         SmartView.Overdue => "",   // 警告
         SmartView.Flagged => "",   // フラグ
+        SmartView.Review => "",    // グラフ
         _ => "",                   // 一覧
     };
 

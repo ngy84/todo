@@ -61,6 +61,7 @@ public partial class App : Application
         ThemeManager.ApplyAccent(theme.Preset);
 
         UiSettings.WeekStart = vm.LoadWeekStartAsync().GetAwaiter().GetResult();   // 週の開始曜日(M16-1)
+        UiSettings.HeatmapMonths = vm.LoadHeatmapMonthsAsync().GetAwaiter().GetResult();   // ヒートマップの表示期間(M16-3)
 
         _window = new MainWindow(vm);
         _window.ApplyTheme(theme.Mode, theme.Preset);

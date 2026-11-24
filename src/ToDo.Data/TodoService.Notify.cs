@@ -121,4 +121,7 @@ public static class SettingKeys
 
     /// <summary>週の開始曜日(0〜6 = 日〜土)。既定は 0(日曜)。ヒートマップ・日付ピッカー・繰り返しの曜日の並びに使う(D-031)。</summary>
     public const string WeekStart = "week_start";
+
+    /// <summary>ヒートマップの表示期間(月。1 / 2 / 3 / 6 / 12)。既定は 3(D-031)。</summary>
+    public const string HeatmapMonths = "heatmap_months";
 }

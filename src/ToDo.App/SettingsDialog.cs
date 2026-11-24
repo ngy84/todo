@@ -91,7 +91,33 @@ public static class SettingsDialog
             if (start == UiSettings.WeekStart) return;
             UiSettings.WeekStart = start;
             main?.ApplyWeekStart();
-            if (main != null) await main.VM.SaveWeekStartAsync(start);
+            if (main != null)
+            {
+                await main.VM.SaveWeekStartAsync(start);
+                await main.VM.RefreshReviewAsync();      // 「ふりかえり」を開いていれば、行の並びを変える
+            }
+        };
+
+        // ヒートマップの表示期間(M16-3。D-031): 選ぶとすぐに反映し、設定へ保存する
+        var monthsCombo = new ComboBox
+        {
+            Header = "ヒートマップの表示期間", MinWidth = 260,
+            ItemsSource = HeatmapRules.MonthChoices.Select(HeatmapRules.MonthsLabel).ToList(),
+            SelectedIndex = HeatmapRules.MonthChoices.ToList().IndexOf(UiSettings.HeatmapMonths),
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(monthsCombo, "ヒートマップの表示期間");
+        var monthsHelp = Caption("「ふりかえり」のヒートマップに表示する期間です(今日から過去へ。予定作業数は今日から先の 4 週間も表示します)。");
+        monthsCombo.SelectionChanged += async (_, _) =>
+        {
+            if (monthsCombo.SelectedIndex < 0) return;
+            var months = HeatmapRules.MonthChoices[monthsCombo.SelectedIndex];
+            if (months == UiSettings.HeatmapMonths) return;
+            UiSettings.HeatmapMonths = months;
+            if (main != null)
+            {
+                await main.VM.SaveHeatmapMonthsAsync(months);
+                await main.VM.RefreshReviewAsync();
+            }
         };
 
         var toastState = new TextBlock
@@ -122,6 +148,9 @@ public static class SettingsDialog
         content.Children.Add(Separator());
         content.Children.Add(weekStartCombo);
         content.Children.Add(weekStartHelp);
+        content.Children.Add(Separator());
+        content.Children.Add(monthsCombo);
+        content.Children.Add(monthsHelp);
         content.Children.Add(Separator());
         content.Children.Add(toastState);
         content.Children.Add(test);

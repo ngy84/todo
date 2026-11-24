@@ -24,6 +24,7 @@ public partial class MainViewModel : ObservableObject
             new(SmartView.Overdue, "期限切れ"),
             new(SmartView.Flagged, "フラグ付き"),
             new(SmartView.All, "すべて"),
+            new(SmartView.Review, "ふりかえり"),
         };
     }
 
@@ -89,7 +90,14 @@ public partial class MainViewModel : ObservableObject
         : CurrentGroupNode != null ? $"「{StatusRules.DefaultSectionName}」セクションに追加して Enter"
         : "タスクを追加して Enter";
     public bool ShowKanban => IsKanban && CanKanban;
-    public bool ShowList => !ShowKanban;
+
+    /// <summary>「ふりかえり」(統計の画面)を開いているか(M16。D-031)。</summary>
+    public bool IsReview => SelectedView?.View == SmartView.Review;
+    public bool ShowReview => IsReview;
+
+    /// <summary>検索・追加欄・ツールバー(一覧のための操作)を出すか。「ふりかえり」では隠す。</summary>
+    public bool ShowTaskTools => !IsReview;
+    public bool ShowList => !ShowKanban && !IsReview;
 
     /// <summary>かんばんの列(= グループのステータス、並び順どおり)。</summary>
     public ObservableCollection<Status> KanbanStatuses { get; } = new();
@@ -197,6 +205,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>現在の選択(ビュー or セクション)と絞り込み条件から一覧用フィルターを作る。表示対象が無ければ null。</summary>
     private TaskFilter? BuildFilter()
     {
+        if (IsReview) return null;     // ふりかえり: タスクの一覧は出さない(統計の画面)
         var f = new TaskFilter
         {
             TagIds = _filterTagIds.ToList(),
@@ -273,6 +282,9 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(CanKanban));
         OnPropertyChanged(nameof(ShowKanban));
         OnPropertyChanged(nameof(ShowList));
+        OnPropertyChanged(nameof(IsReview));
+        OnPropertyChanged(nameof(ShowReview));
+        OnPropertyChanged(nameof(ShowTaskTools));
         OnPropertyChanged(nameof(KanbanSections));
         OnPropertyChanged(nameof(CurrentGroupNode));
         OnPropertyChanged(nameof(IsGroupList));
@@ -306,8 +318,10 @@ public partial class MainViewModel : ObservableObject
 
     public async Task RefreshCountsAsync()
     {
-        foreach (var item in SmartViews) item.Count = await _svc.CountAsync(item.View);
+        foreach (var item in SmartViews)
+            if (item.View != SmartView.Review) item.Count = await _svc.CountAsync(item.View);     // ふりかえりは件数を持たない
         await RefreshTodayProgressAsync();
+        await RefreshReviewAsync();
     }
 
     // ───────── 今日の消化状況(M13。D-030) ─────────
@@ -322,6 +336,38 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>進捗・日別の完了数を表示用に更新した(ウィンドウが描き直す)。</summary>
     public event Action? TodayProgressUpdated;
+
+    // ───────── 「ふりかえり」ビュー(M16。D-031) ─────────
+
+    private int _reviewVersion;
+
+    /// <summary>「ふりかえり」に表示するデータ(今日の消化状況・ヒートマップ)。</summary>
+    public ReviewData? Review { get; private set; }
+
+    /// <summary>「ふりかえり」のデータを更新した(ウィンドウが描き直す)。</summary>
+    public event Action? ReviewUpdated;
+
+    /// <summary>
+    /// 「ふりかえり」を開いているときだけ、設定(表示期間・週の開始曜日。<see cref="UiSettings"/>)に従って集計する。
+    /// 一覧を読み直すたびと、設定を変えたときに呼ぶ。
+    /// </summary>
+    public async Task RefreshReviewAsync()
+    {
+        var version = ++_reviewVersion;
+        if (!IsReview) return;
+        var today = DateTime.Now.Date;
+        var layout = HeatmapRules.Layout(today, UiSettings.HeatmapMonths, UiSettings.WeekStart);
+        var from = layout.RangeStart;
+        var lastDay = layout.Weeks[^1].Cells[6].Date;      // 表示する最後の日(今日から 4 週先を含む週の最後)
+        var progress = await _svc.GetTodayProgressAsync();
+        var daily = await _svc.GetDailyCompletedAsync();
+        var completed = await _svc.GetCompletedCountsAsync(from, today);
+        var planned = await _svc.GetPlannedCountsAsync(from, lastDay);
+        if (version != _reviewVersion || !IsReview) return;   // より新しい更新が始まっている / 別の画面へ移った
+        Review = new ReviewData(progress, daily, layout, UiSettings.WeekStart,
+            completed, HeatmapRules.Max(completed, from, today), planned, HeatmapRules.Max(planned, from, lastDay));
+        ReviewUpdated?.Invoke();
+    }
 
     /// <summary>完了・未完了・追加・削除・日付の変更など、一覧を読み直すたびに呼ばれる(<see cref="RefreshCountsAsync"/> から)。</summary>
     public async Task RefreshTodayProgressAsync()
@@ -650,6 +696,17 @@ public partial class MainViewModel : ObservableObject
     {
         try { await _svc.SetSettingAsync(SettingKeys.WeekStart, WeekStartRules.Serialize(start)); }
         catch (Exception ex) { AppLog.Error("WeekStart.Save", ex); }   // 保存に失敗しても表示は変えたまま続ける
+    }
+
+    // ───────── ヒートマップの表示期間(M16。D-031) ─────────
+
+    public async Task<int> LoadHeatmapMonthsAsync() =>
+        HeatmapRules.ParseMonths(await _svc.GetSettingAsync(SettingKeys.HeatmapMonths, ""));
+
+    public async Task SaveHeatmapMonthsAsync(int months)
+    {
+        try { await _svc.SetSettingAsync(SettingKeys.HeatmapMonths, HeatmapRules.SerializeMonths(months)); }
+        catch (Exception ex) { AppLog.Error("HeatmapMonths.Save", ex); }   // 保存に失敗しても表示は変えたまま続ける
     }
 
     // ───────── CSV・Markdown(M10-4・M11。D-024) ─────────

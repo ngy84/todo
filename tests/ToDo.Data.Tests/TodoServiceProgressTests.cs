@@ -136,4 +136,81 @@ public sealed class TodoServiceProgressTests : IDisposable
         await _svc.DeleteTaskAsync(t2.Id);
         Assert.Equal(0, (await _svc.GetDailyCompletedAsync())[6].Count);
     }
+
+    // ───────── ヒートマップ(M16。D-031) ─────────
+
+    [Fact]
+    public async Task CompletedCounts_ByLocalDay_InsideRangeOnly_IncludingBoundaryDays()
+    {
+        var a = await _svc.CreateInboxTaskAsync("a", today: false);
+        var b = await _svc.CreateInboxTaskAsync("b", today: false);
+        var c = await _svc.CreateInboxTaskAsync("c", today: false);
+        var d = await _svc.CreateInboxTaskAsync("d", today: false);
+        var e = await _svc.CreateInboxTaskAsync("e", today: false);
+
+        // ローカル = UTC + 9。ローカル 11/24 00:00:30(= UTC 11/23 15:00:30)に a、23:59:30 に b、11/10 12:00 に c、11/9 23:59 に d(範囲外)、11/25 0:00:10 に e(範囲外)
+        _utc = new DateTime(2026, 11, 23, 15, 0, 30, DateTimeKind.Utc); await _svc.CompleteTaskAsync(a.Id);
+        _utc = new DateTime(2026, 11, 24, 14, 59, 30, DateTimeKind.Utc); await _svc.CompleteTaskAsync(b.Id);
+        _utc = new DateTime(2026, 11, 10, 3, 0, 0, DateTimeKind.Utc); await _svc.CompleteTaskAsync(c.Id);
+        _utc = new DateTime(2026, 11, 9, 14, 59, 0, DateTimeKind.Utc); await _svc.CompleteTaskAsync(d.Id);
+        _utc = new DateTime(2026, 11, 24, 15, 0, 10, DateTimeKind.Utc); await _svc.CompleteTaskAsync(e.Id);
+        _utc = new DateTime(2026, 11, 24, 3, 0, 0, DateTimeKind.Utc);   // 現在: ローカル 11/24 12:00
+
+        var m = await _svc.GetCompletedCountsAsync(new DateTime(2026, 11, 10), new DateTime(2026, 11, 24));
+        Assert.Equal(2, m[new DateTime(2026, 11, 24)]);
+        Assert.Equal(1, m[new DateTime(2026, 11, 10)]);
+        Assert.Equal(2, m.Count);
+    }
+
+    [Fact]
+    public async Task CompletedCounts_DropReopenedAndDeleted()
+    {
+        var t1 = await _svc.CreateInboxTaskAsync("t1", today: false);
+        var t2 = await _svc.CreateInboxTaskAsync("t2", today: false);
+        await _svc.CompleteTaskAsync(t1.Id);
+        await _svc.CompleteTaskAsync(t2.Id);
+        await _svc.ReopenTaskAsync(t1.Id);
+        var day = Local.Date;
+        Assert.Equal(1, (await _svc.GetCompletedCountsAsync(day, day))[day]);
+        await _svc.DeleteTaskAsync(t2.Id);
+        Assert.Empty(await _svc.GetCompletedCountsAsync(day, day));
+    }
+
+    [Fact]
+    public async Task PlannedCounts_UnionOfDueAndTodayOn_SameTaskOncePerDay_AndIncludesDone()
+    {
+        var day = Local.Date;   // 11/24
+        var due = await _svc.CreateInboxTaskAsync("due", today: false);
+        await _svc.SetDueAsync(due.Id, day.AddHours(9), true);                  // 期限(時刻つき)
+        var mark = await _svc.CreateInboxTaskAsync("mark", today: true);        // 今日のタスク(設定日 = 今日)
+        var both = await _svc.CreateInboxTaskAsync("both", today: true);
+        await _svc.SetDueAsync(both.Id, day, false);                            // 期限 = 設定日 → 1 件
+        var split = await _svc.CreateInboxTaskAsync("split", today: true);
+        await _svc.SetDueAsync(split.Id, day.AddDays(3), false);                // 設定日は今日、期限は 3 日後 → 両方の日に 1 件
+        var done = await _svc.CreateInboxTaskAsync("done", today: false);
+        await _svc.SetDueAsync(done.Id, day, false);
+        await _svc.CompleteTaskAsync(done.Id);                                  // 完了しても予定に数える
+        await _svc.CreateInboxTaskAsync("none", today: false);                  // 期限も設定日も無い
+        var old = await _svc.CreateInboxTaskAsync("old", today: false);
+        await _svc.SetDueAsync(old.Id, day.AddDays(-40), false);                // 範囲外
+
+        var m = await _svc.GetPlannedCountsAsync(day.AddDays(-7), day.AddDays(28));
+        Assert.Equal(5, m[day]);                 // due + mark + both + split(設定日) + done
+        Assert.Equal(1, m[day.AddDays(3)]);      // split(期限)
+        Assert.Equal(2, m.Count);
+        _ = mark;
+    }
+
+    [Fact]
+    public async Task PlannedCounts_IncludeFutureDays_AndRespectTheEnds()
+    {
+        var day = Local.Date;
+        foreach (var offset in new[] { -8, -7, 0, 28, 29 })
+        {
+            var t = await _svc.CreateInboxTaskAsync($"t{offset}", today: false);
+            await _svc.SetDueAsync(t.Id, day.AddDays(offset), false);
+        }
+        var m = await _svc.GetPlannedCountsAsync(day.AddDays(-7), day.AddDays(28));
+        Assert.Equal(new[] { day.AddDays(-7), day, day.AddDays(28) }, m.Keys.OrderBy(x => x).ToArray());
+    }
 }

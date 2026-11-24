@@ -116,6 +116,32 @@ public sealed class PerformanceTests : IDisposable
     }
 
     [Fact]
+    public async Task Heatmap_Aggregation_With10000Tasks_And12Months_IsFast()
+    {
+        await SeedAsync();
+        // 完了日時を、直近 12 か月に散らす(完了のタスクの一部)
+        await using (var db = _factory.CreateDbContext())
+        {
+            var today = new DateTime(2026, 6, 15, 12, 0, 0);
+            var done = db.Tasks.Where(t => t.Status!.Kind == StatusKind.Done).ToList();
+            for (var i = 0; i < done.Count; i++) done[i].CompletedAt = today.AddDays(-(i % 360)).ToUniversalTime();
+            // 今日のタスクの設定日も散らす
+            var marked = db.Tasks.Where(t => t.DueDate == null).Take(2000).ToList();
+            for (var i = 0; i < marked.Count; i++) marked[i].TodayOn = today.Date.AddDays(-(i % 360));
+            await db.SaveChangesAsync();
+        }
+        var to = new DateTime(2026, 6, 15);
+        var from = to.AddMonths(-12);
+
+        var completed = await Measure("ヒートマップ: 完了数(12 か月)", () => _svc.GetCompletedCountsAsync(from, to));
+        Assert.NotEmpty(completed);
+        var planned = await Measure("ヒートマップ: 予定作業数(12 か月 + 先 4 週間)", () => _svc.GetPlannedCountsAsync(from, to.AddDays(28)));
+        Assert.NotEmpty(planned);
+        await Measure("今日の消化状況(進捗)", () => _svc.GetTodayProgressAsync());
+        await Measure("直近 7 日の完了数", () => _svc.GetDailyCompletedAsync());
+    }
+
+    [Fact]
     public async Task SearchAndFilters_With10000Tasks_AreFast()
     {
         await SeedAsync();

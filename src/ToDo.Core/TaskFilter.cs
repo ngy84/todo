@@ -11,6 +11,8 @@ public enum SmartView
     Overdue = 2,
     /// <summary>フラグ付き。</summary>
     Flagged = 3,
+    /// <summary>ふりかえり(統計の画面。今日の消化状況とヒートマップ。タスクの一覧は出さない。M16。D-031)。</summary>
+    Review = 4,
 }
 
 /// <summary>複数タグ指定時の組み合わせ方。</summary>

@@ -237,6 +237,10 @@
                         AutomationProperties.Name="すべて" ToolTipService.ToolTip="すべて">
                     <FontIcon Glyph="&#xE8FD;" FontSize="16" />
                 </Button>
+                <Button Tag="4" Click="NavRailView_Click" Width="28" Height="28" Padding="0" CornerRadius="6" HorizontalAlignment="Center" Background="{StaticResource MoreRestBrush}" BorderThickness="0"
+                        AutomationProperties.Name="ふりかえり" ToolTipService.ToolTip="ふりかえり">
+                    <FontIcon Glyph="&#xE9D2;" FontSize="16" />
+                </Button>
             </StackPanel>
             <Button Grid.Row="1" Click="SettingsButton_Click" Width="28" Height="28" Padding="0" CornerRadius="6" HorizontalAlignment="Center" Background="{StaticResource MoreRestBrush}" BorderThickness="0"
                     AutomationProperties.Name="設定(レール)" ToolTipService.ToolTip="設定">
@@ -270,7 +274,7 @@
                     </Button>
                 </Grid>
                 <!-- 狭い幅ではボタンが収まらないため、横にスクロールできるようにする(広いときは右寄せのまま) -->
-                <ScrollViewer HorizontalAlignment="Right" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
+                <ScrollViewer HorizontalAlignment="Right" Visibility="{x:Bind VM.ShowTaskTools, Mode=OneWay}" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
                               VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <!-- 「セクション別」: 一覧(グループ選択時)は見出し、かんばんはレーン。状態は共有(D-023) -->
@@ -288,30 +292,14 @@
                 </StackPanel>
                 </ScrollViewer>
                 <!-- 今日の消化状況(M13。「今日」ビューだけ): 進捗リング + 直近 7 日の完了数の棒(コードで描く。MainWindow.Progress.cs) -->
-                <Grid x:Name="TodayProgressPanel" Visibility="{x:Bind VM.ShowTodayProgress, Mode=OneWay}" ColumnSpacing="16" Padding="0,4,0,2"
-                      AutomationProperties.Name="今日の消化状況">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid Width="64" Height="64" VerticalAlignment="Center">
-                        <ProgressRing x:Name="TodayRing" IsIndeterminate="False" Minimum="0" Maximum="100" Value="0" Width="64" Height="64"
-                                      AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock x:Name="TodayRingText" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Style="{StaticResource CaptionTextBlockStyle}" AutomationProperties.AccessibilityView="Raw" />
-                    </Grid>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                        <TextBlock x:Name="TodayCaption" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                        <StackPanel x:Name="WeekBars" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Left"
-                                    AutomationProperties.Name="直近 7 日の完了数" />
-                    </StackPanel>
-                </Grid>
+                <local:TodayProgressView x:Name="TodayProgressPanel" Visibility="{x:Bind VM.ShowTodayProgress, Mode=OneWay}" />
             </StackPanel>
-            <TextBox x:Name="SearchBox" Grid.Row="1" PlaceholderText="検索(タイトル・メモ・サブタスク・タグ)"
+            <TextBox x:Name="SearchBox" Grid.Row="1" Visibility="{x:Bind VM.ShowTaskTools, Mode=OneWay}" PlaceholderText="検索(タイトル・メモ・サブタスク・タグ)"
                      TextChanged="SearchBox_TextChanged" AutomationProperties.Name="検索" />
-            <TextBox x:Name="QuickAddBox" Grid.Row="2" PlaceholderText="{x:Bind VM.QuickAddPlaceholder, Mode=OneWay}" Paste="QuickAddBox_Paste"
+            <TextBox x:Name="QuickAddBox" Grid.Row="2" Visibility="{x:Bind VM.ShowTaskTools, Mode=OneWay}" PlaceholderText="{x:Bind VM.QuickAddPlaceholder, Mode=OneWay}" Paste="QuickAddBox_Paste"
                      IsEnabled="{x:Bind VM.CanQuickAdd, Mode=OneWay}"
                      KeyDown="QuickAddBox_KeyDown" AutomationProperties.Name="タスクを追加" />
+            <local:ReviewView x:Name="ReviewPanel" Grid.Row="3" Visibility="{x:Bind VM.ShowReview, Mode=OneWay}" />
             <local:KanbanBoard x:Name="Board" Grid.Row="3" Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" />
             <ListView x:Name="TaskList" Grid.Row="3" ItemsSource="{x:Bind VM.Tasks}" Visibility="{x:Bind VM.ShowList, Mode=OneWay}"
                       DoubleTapped="TaskList_DoubleTapped" Tapped="TaskList_Tapped" AutomationProperties.Name="タスク一覧"

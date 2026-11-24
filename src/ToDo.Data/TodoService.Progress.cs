@@ -31,4 +31,35 @@ public partial class TodoService
             .Select(t => t.CompletedAt!.Value).ToListAsync();
         return TodayProgressRules.LastDays(completed.Select(c => c + offset), localNow, days);
     }
+
+    /// <summary>
+    /// 期間(<paramref name="from"/>〜<paramref name="to"/>。ローカル日付、両端を含む)の、日ごとの完了数(ヒートマップ。D-031)。
+    /// 完了日時(<c>CompletedAt</c>)のローカル日付で数え、いま完了のタスクだけが入る(D-030)。件数のある日だけを返す。
+    /// </summary>
+    public async Task<IReadOnlyDictionary<DateTime, int>> GetCompletedCountsAsync(DateTime from, DateTime to)
+    {
+        var offset = _localNow() - _now();                      // ローカル = UTC + offset
+        var fromUtc = from.Date - offset;                        // 最初の日のローカル 0 時に当たる UTC
+        var toUtc = to.Date.AddDays(1) - offset;                 // 最後の日の翌日のローカル 0 時に当たる UTC(含まない)
+        await using var db = await _factory.CreateDbContextAsync();
+        var completed = await db.Tasks.AsNoTracking()
+            .Where(t => t.CompletedAt != null && t.CompletedAt >= fromUtc && t.CompletedAt < toUtc && t.Status!.Kind == StatusKind.Done)
+            .Select(t => t.CompletedAt!.Value).ToListAsync();
+        return HeatmapRules.CountByDay(completed.Select(c => c + offset), from, to);
+    }
+
+    /// <summary>
+    /// 期間の、日ごとの予定作業数(ヒートマップ。D-031): 期限がその日のタスク ∪ 今日のタスクに設定した日(<c>TodayOn</c>)がその日のタスク。
+    /// 同じタスクは同じ日に 1 件(完了を含む)。期限・設定日はローカル日付のまま保持しているので変換しない(D-015)。件数のある日だけを返す。
+    /// </summary>
+    public async Task<IReadOnlyDictionary<DateTime, int>> GetPlannedCountsAsync(DateTime from, DateTime to)
+    {
+        var f = from.Date;
+        var t1 = to.Date.AddDays(1);
+        await using var db = await _factory.CreateDbContextAsync();
+        var tasks = await db.Tasks.AsNoTracking()
+            .Where(t => (t.DueDate != null && t.DueDate >= f && t.DueDate < t1) || (t.TodayOn != null && t.TodayOn >= f && t.TodayOn < t1))
+            .Select(t => new { t.DueDate, t.TodayOn }).ToListAsync();
+        return HeatmapRules.CountPlanned(tasks.Select(t => (t.DueDate, t.TodayOn)), from, to);
+    }
 }

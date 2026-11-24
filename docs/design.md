@@ -38,7 +38,7 @@ Group(id, name, color, sort_order, created_at, updated_at)
 Section(id, group_id FK, name, sort_order)
 Status(id, group_id FK, name, color, kind[NotStarted|InProgress|Done], sort_order)
 Task(id, section_id FK, status_id FK, title, description,
-     flag, due_date, due_has_time, notify_at, notified_at,
+     flag, start_date null(M14・D-033。計画。ローカル日付), due_date, due_has_time, notify_at, notified_at,
      recurrence_id FK null, series_id null,
      sort_order, kanban_order, created_at, updated_at, completed_at)
 Subtask(id, task_id FK, title, is_done, note, sort_order)
@@ -180,3 +180,10 @@ v0.7.5〜v0.7.11 の追加メモは docs/archive/design-history.md(通常は読�
 - Core: `TaskFilter.CompletedOn` / `PlannedOn`(ローカル日付)、`DayFilterKind`・`DayFilterRules`(`Title` / `Banner` / `ReturnViewFor`)。単体テスト(`DayFilterRulesTests`)。
 - Data: `TodoService.Tags.cs` の `ApplyFilter` に、`CompletedOn`(完了日時のローカル日付の範囲を UTC に直す + 状態が完了)と `PlannedOn`(`DueDate` または `TodayOn` がその日)を追加。`GetCompletedCountsAsync` / `GetPlannedCountsAsync` と同じ規則(件数と一覧が一致するテスト)。
 - App: `MainViewModel`(`ShowDayAsync(kind, date)` = 絞り込みを設定して「すべて」へ、`ClearDayFilterAsync()` = 戻る先のビューへ、`HasDayFilter` / `NoDayFilter` / `DayFilterBanner`。`OnSelectedViewChanged` / `OnSelectedNodeChanged` で絞り込みを外す〔`ShowDayAsync` が「すべて」へ切り替えるときだけ `_keepDayFilter` で外さない〕。`BuildFilter` / `BuildHeader` / `CanQuickAdd` が絞り込みを反映)。`TodayProgressView`(リング・棒を `Button` に。`RingClicked` / `DayClicked` / `RingHint`)、`HeatmapView`(`CellClicked`。件数のあるマスだけ)、`ReviewView`(`DayRequested` / `OpenTodayRequested` に中継)。`MainWindow.xaml` にバナー(`DayFilterBannerPanel`)、「完了を隠す」は絞り込み中は無効。`MainWindow.Progress.cs` で接続(`ToggleHideDoneFromRing` / `DayFilterClear_Click`)。
+
+## M14 の設計メモ(ガントチャート。D-033。**設計のみ。未実装**)
+- **Core(G1・G2)**: `TaskDateRules.Normalize(start, due, changed)`(開始日 ≦ 期限。編集した側を優先)、`GanttScale`(Day / Week / Month と 1 日あたりの DIP)、`GanttRules`(`Range(tasks, today)` = 表示範囲、`XOf(date)` / `DateAt(x)`、`Bar(task)` → 種類〔Span / DueOnly / StartOnly / None〕と開始・終了の位置、`Ticks(range, scale, weekStart)` = 目盛り〔月・週・日の見出しと週末〕、`Snap`、`MoveBy` / `ResizeStart` / `ResizeEnd`〔段階 4。`TaskDateRules` を通す〕)。純粋関数で、`GanttRulesTests` / `TaskDateRulesTests` で固定(境界: 開始 = 期限、月またぎ、うるう日、範囲が 1 日だけ)。`RecurrenceCalculator` は変えず、`TaskCompletionService` が次回の開始日を期限と同じ日数ずらす。
+- **Data(G1)**: `Task.StartDate`(`DateTime?`、`start_date`)。マイグレーション `AddTaskStartDate`(null 許容の列の追加のみ。既存データは null)。インデックスは付けない(絞り込みに使わず、ガントは表示中の一覧を使うため)。`TodoService` の更新(`UpdateTaskAsync` など)で `TaskDateRules.Normalize` を通す。CSV(列「開始日」。インポートは列が無くても読める。`CsvRules` の列定義を拡張)・Markdown(開始日があれば「開始 〜 期限」)。ガント用のデータは**表示中のフィルターで取った一覧**(`GetTasksAsync(filter)`)を使い、新しいクエリは作らない(「日付なし」は同じ一覧から App で分ける)。
+- **App(G2〜G4)**: `ViewMode` に `Gantt` を追加(かんばんと同じ切替。`MainViewModel.IsGantt` / `ShowGantt`)。`GanttView`(`UserControl`): 左の `ItemsRepeater` ではなく**自前描画**の `Canvas` 2 枚(タスクの列・時間軸)+ 縦スクロールの連動 + 上部の目盛り(固定)。見えている行・列だけを `Rectangle` / `TextBlock` として作り、スクロールで作り直す(プールして再利用)。色はステータスの色(`UiColors.Brush`)・テーマに追従(`Redraw`。`RedrawProgressForTheme` と同じ経路)。行の選択は `MainViewModel.SelectedTask` と共有(一覧・かんばんと同じ)。ズームは `GanttScale` と「今日へ」のボタン(ツールバーの右)。ドラッグ(G4)は `PointerPressed` / `Moved` / `Released` でスナップし、確定時だけ `TodoService` へ保存(ドラッグ中は描画だけ更新)。Esc で取り消し。変更は元に戻す(Undo)の対象にする(一覧の日付変更と同じ仕組みがあればそれに乗る。無ければ ★)。
+- **性能の目標**: 5,000 件のバーで、開く・ズーム・スクロールがもたつかない(描画するのは見えている範囲だけ)。`PerformanceTests` に `GanttRules` の計算(5,000 件の `Bar` + `Ticks`)を追加。
+- **既存への影響の確認項目**: バージョン・マイグレーション(既存 DB が開けること。`MigrationTests`)、CSV の互換(開始日の列が無い古い CSV)、バックアップ(DB の復元)、`TaskFilter` は変えない。

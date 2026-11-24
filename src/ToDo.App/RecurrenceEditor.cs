@@ -17,13 +17,7 @@ public static class RecurrenceEditor
 
     private static readonly CultureInfo Ja = new("ja-JP");
 
-    // 月曜始まりで表示する曜日
-    private static readonly DayOfWeek[] WeekOrder =
-    {
-        DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday,
-        DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday,
-    };
-    private static readonly string[] WeekLabels = { "月", "火", "水", "木", "金", "土", "日" };
+    // 毎週の曜日チェックの並びは、設定の「週の開始曜日」に合わせる(ダイアログを開くたびに決める。M16-1)。日付の計算は並びに依存しない
     private static readonly string[] DayLabelsBySunday0 = { "日", "月", "火", "水", "木", "金", "土" };
     private static readonly (int Value, string Label)[] NthOptions =
         { (1, "第1"), (2, "第2"), (3, "第3"), (4, "第4"), (-1, "最終") };
@@ -33,6 +27,8 @@ public static class RecurrenceEditor
     public static async Task<Result> ShowAsync(XamlRoot xamlRoot, Recurrence? current, DateTime due)
     {
         // ── 入力部品 ──
+        var WeekOrder = WeekStartRules.Order(UiSettings.WeekStart).ToArray();
+        var WeekLabels = WeekOrder.Select(WeekStartRules.ShortLabel).ToArray();
         var pattern = new ComboBox { ItemsSource = new[] { "毎日", "毎週", "毎月", "毎年", "平日(月〜金)" }, MinWidth = 160 };
         var interval = Number(1, 1, 999);
         var unit = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
@@ -66,7 +62,7 @@ public static class RecurrenceEditor
         var endType = new ComboBox { ItemsSource = new[] { "終了しない", "回数で終了", "終了日で終了" }, SelectedIndex = 0, MinWidth = 160 };
         var endCount = Number(10, 1, 9999);
         var endCountRow = Row(endCount, new TextBlock { Text = "回(最初の 1 回を含む)", VerticalAlignment = VerticalAlignment.Center });
-        var endUntil = new CalendarDatePicker { PlaceholderText = "終了日", Date = new DateTimeOffset(due.Date.AddMonths(1), TimeZoneInfo.Local.GetUtcOffset(due.Date.AddMonths(1))) };
+        var endUntil = new CalendarDatePicker { PlaceholderText = "終了日", FirstDayOfWeek = UiSettings.WeekStartForPicker, Date = new DateTimeOffset(due.Date.AddMonths(1), TimeZoneInfo.Local.GetUtcOffset(due.Date.AddMonths(1))) };
 
         // 基準
         var basis = new ComboBox

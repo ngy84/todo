@@ -118,4 +118,7 @@ public static class SettingKeys
 
     /// <summary>配色のプリセット(white / warm / cool / mint / lavender / slate)。既定は white(D-028)。</summary>
     public const string ThemePreset = "theme_preset";
+
+    /// <summary>週の開始曜日(0〜6 = 日〜土)。既定は 0(日曜)。ヒートマップ・日付ピッカー・繰り返しの曜日の並びに使う(D-031)。</summary>
+    public const string WeekStart = "week_start";
 }

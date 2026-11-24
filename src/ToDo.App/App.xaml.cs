@@ -60,8 +60,11 @@ public partial class App : Application
         var theme = vm.LoadThemeAsync().GetAwaiter().GetResult();
         ThemeManager.ApplyAccent(theme.Preset);
 
+        UiSettings.WeekStart = vm.LoadWeekStartAsync().GetAwaiter().GetResult();   // 週の開始曜日(M16-1)
+
         _window = new MainWindow(vm);
         _window.ApplyTheme(theme.Mode, theme.Preset);
+        _window.ApplyWeekStart();
         _window.AppWindow.Closing += OnWindowClosing;
 
         // 通知: トーストの操作を受け付け、スケジューラを開始する

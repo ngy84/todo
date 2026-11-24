@@ -75,6 +75,25 @@ public static class SettingsDialog
         modeCombo.SelectionChanged += (_, _) => ThemeChanged();
         presetCombo.SelectionChanged += (_, _) => ThemeChanged();
 
+        // 週の開始曜日(M16-1。D-031): 選ぶとすぐに反映し、設定へ保存する
+        var weekStartCombo = new ComboBox
+        {
+            Header = "週の開始曜日", MinWidth = 260,
+            ItemsSource = WeekStartRules.Choices.Select(WeekStartRules.Label).ToList(),
+            SelectedIndex = WeekStartRules.Choices.ToList().IndexOf(UiSettings.WeekStart),
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(weekStartCombo, "週の開始曜日");
+        var weekStartHelp = Caption("日付の選択(期限・通知日・繰り返しの終了日)と、繰り返し(毎週)の曜日の並びに使います。繰り返しの日付の計算は変わりません。");
+        weekStartCombo.SelectionChanged += async (_, _) =>
+        {
+            if (weekStartCombo.SelectedIndex < 0) return;
+            var start = WeekStartRules.Choices[weekStartCombo.SelectedIndex];
+            if (start == UiSettings.WeekStart) return;
+            UiSettings.WeekStart = start;
+            main?.ApplyWeekStart();
+            if (main != null) await main.VM.SaveWeekStartAsync(start);
+        };
+
         var toastState = new TextBlock
         {
             Text = app.ToastAvailable
@@ -100,6 +119,9 @@ public static class SettingsDialog
         content.Children.Add(modeCombo);
         content.Children.Add(presetCombo);
         content.Children.Add(themeHelp);
+        content.Children.Add(Separator());
+        content.Children.Add(weekStartCombo);
+        content.Children.Add(weekStartHelp);
         content.Children.Add(Separator());
         content.Children.Add(toastState);
         content.Children.Add(test);

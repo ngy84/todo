@@ -641,6 +641,17 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex) { AppLog.Error("Theme.Save", ex); }   // 保存に失敗しても表示は変えたまま続ける
     }
 
+    // ───────── 週の開始曜日(M16-1。D-031) ─────────
+
+    public async Task<DayOfWeek> LoadWeekStartAsync() =>
+        WeekStartRules.Parse(await _svc.GetSettingAsync(SettingKeys.WeekStart, ""));
+
+    public async Task SaveWeekStartAsync(DayOfWeek start)
+    {
+        try { await _svc.SetSettingAsync(SettingKeys.WeekStart, WeekStartRules.Serialize(start)); }
+        catch (Exception ex) { AppLog.Error("WeekStart.Save", ex); }   // 保存に失敗しても表示は変えたまま続ける
+    }
+
     // ───────── CSV・Markdown(M10-4・M11。D-024) ─────────
 
     /// <summary>CSV の行を、グループへタスクとして追加する。ツリー(新しいセクション)と一覧を読み直す。</summary>

@@ -90,4 +90,23 @@ public sealed class TodoServiceThemeTests : IDisposable
         Assert.Equal(ThemeMode.System, ThemeRules.ParseMode(await _svc.GetSettingAsync(SettingKeys.ThemeMode, "")));
         Assert.Equal(ThemePreset.White, ThemeRules.ParsePreset(await _svc.GetSettingAsync(SettingKeys.ThemePreset, "")));
     }
+
+    // 週の開始曜日(M16-1。D-031)
+    [Fact]
+    public async Task WeekStart_DefaultsToSunday_AndRoundTripsAllSevenDays()
+    {
+        Assert.Equal(DayOfWeek.Sunday, WeekStartRules.Parse(await _svc.GetSettingAsync(SettingKeys.WeekStart, "")));
+        foreach (var d in WeekStartRules.Choices)
+        {
+            await _svc.SetSettingAsync(SettingKeys.WeekStart, WeekStartRules.Serialize(d));
+            Assert.Equal(d, WeekStartRules.Parse(await _svc.GetSettingAsync(SettingKeys.WeekStart, "")));
+        }
+    }
+
+    [Fact]
+    public async Task BrokenWeekStart_FallsBackToSunday()
+    {
+        await _svc.SetSettingAsync(SettingKeys.WeekStart, "9");
+        Assert.Equal(DayOfWeek.Sunday, WeekStartRules.Parse(await _svc.GetSettingAsync(SettingKeys.WeekStart, "")));
+    }
 }

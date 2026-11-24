@@ -65,6 +65,15 @@ public sealed partial class MainWindow
         RenderTodayProgress();   // 棒の色も、作るときのテーマの色なので描き直す
     }
 
+    // ───────── 週の開始曜日(M16-1。D-031) ─────────
+
+    /// <summary>週の開始曜日(<see cref="UiSettings.WeekStart"/>)を、詳細ペインの日付ピッカー(期限・通知日)に反映する。</summary>
+    internal void ApplyWeekStart()
+    {
+        DuePicker.FirstDayOfWeek = UiSettings.WeekStartForPicker;
+        NotifyDatePicker.FirstDayOfWeek = UiSettings.WeekStartForPicker;
+    }
+
     // ───────── グループの色 ─────────
 
     private async void GroupColor_Click(object sender, RoutedEventArgs e)

@@ -178,7 +178,7 @@ public static class StatusEditor
         addButton.Click += async (_, _) => await Add();
         addName.KeyDown += async (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) await Add(); };
 
-        var content = new StackPanel { Spacing = 10 };   // 幅は固定しない(最小 360 DIP のウィンドウに収める)
+        var content = new StackPanel { Spacing = 10, Margin = new Thickness(0, 0, 16, 0) };   // 幅は固定しない(最小 360 DIP のウィンドウに収める)
         content.Children.Add(hint);
         content.Children.Add(error);
         content.Children.Add(new ScrollViewer { Content = rows, MaxHeight = 340, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });

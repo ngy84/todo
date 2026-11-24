@@ -136,7 +136,7 @@ public static class SettingsDialog
             "下のボタンで、すべてのデータ(タスク・設定・添付ファイル)を ZIP に保存、または ZIP から復元できます。"
           + "復元すると現在のデータはすべて置き換えられます(復元の直前の状態は自動でバックアップされます)。");
 
-        var content = new StackPanel { Spacing = 12 };   // 幅は固定しない(最小 360 DIP のウィンドウに収める)
+        var content = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 16, 0) };   // 右の余白: スクロールバーと重ならないように。幅は固定しない(最小 360 DIP のウィンドウに収める)
         content.Children.Add(resident);
         content.Children.Add(residentHelp);
         content.Children.Add(Separator());

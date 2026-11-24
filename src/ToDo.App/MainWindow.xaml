@@ -71,11 +71,17 @@
         <!-- 左ペイン: スマートビュー / タグ / グループ・セクション -->
         <Grid x:Name="NavFull" Grid.Column="0" Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="8" RowSpacing="4">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <!-- 高さが足りないときは、ビュー・タグ・グループをまとめて縦にスクロールする(グループの一覧が潰れて選べなくなるのを防ぐ)。設定ボタンは下に固定 -->
+            <ScrollViewer Grid.Row="0" VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+            <Grid RowSpacing="4" Margin="0,0,14,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
@@ -160,7 +166,7 @@
                 <Button x:Name="AddGroupButton" Content="＋ グループ" HorizontalAlignment="Right"
                         Click="AddGroupButton_Click" AutomationProperties.Name="グループを追加" />
             </Grid>
-            <TreeView x:Name="NavTree" Grid.Row="4" ItemsSource="{x:Bind VM.Nodes}" ContextRequested="List_ContextRequested"
+            <TreeView x:Name="NavTree" Grid.Row="4" MinHeight="160" ItemsSource="{x:Bind VM.Nodes}" ContextRequested="List_ContextRequested"
                       PointerMoved="List_PointerMoved" PointerExited="List_PointerExited"
                       SelectionMode="Single" SelectionChanged="NavTree_SelectionChanged">
                 <TreeView.ItemTemplate>
@@ -205,7 +211,9 @@
                     </DataTemplate>
                 </TreeView.ItemTemplate>
             </TreeView>
-            <Button x:Name="SettingsButton" Grid.Row="5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+            </Grid>
+            </ScrollViewer>
+            <Button x:Name="SettingsButton" Grid.Row="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                     Click="SettingsButton_Click" AutomationProperties.Name="設定">
                 <StackPanel Orientation="Horizontal" Spacing="12">
                     <FontIcon Glyph="&#xE713;" FontSize="16" />

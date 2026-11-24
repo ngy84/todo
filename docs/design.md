@@ -184,6 +184,10 @@ v0.7.5〜v0.7.11 の追加メモは docs/archive/design-history.md(通常は読�
 ## v0.16.2 の修正(左ペインのスクロール)
 - `MainWindow.xaml` の `NavFull` を、`ScrollViewer`(ビュー・タグ・グループ見出し・ツリー)+ 下に固定の設定ボタンに変更。`NavTree` に `MinHeight` 160。スクロールバーと重ならないよう内容に右余白(左ペイン 14、設定・繰り返し・ステータス編集のダイアログ 16 DIP)。
 
+## スクロールバーの位置の方針(v0.16.2 以降)
+- WinUI のスクロールバーは内容の上に重ねて表示される(細いバーがホバーで広がる)ため、**縦スクロールする領域は、内容の右に 10〜16 DIP の余白(`Margin` / `Padding`)を取る**。`ListView` は `Padding` の右(スクロールバーは外側に出る)、`ScrollViewer` の内容は右の `Margin` / `Border.Padding`。横スクロールは下の余白(ヒートマップ: 高さ + 16、かんばん: 下の `Padding` 12)。新しくスクロール領域を作るときもこの方針に従う。
+- 点検済み: 左ペイン、タスク一覧、タグの一覧、詳細ペイン(内側の余白 16 で足りる。一覧は全高で展開)、かんばん(列内・レーン全体・横)、ふりかえり、設定・繰り返し・ステータス編集・CSV 取り込みのダイアログ。
+
 ## M14 の設計メモ(ガントチャート。D-033。**設計のみ。未実装**)
 - **Core(G1・G2)**: `TaskDateRules.Normalize(start, due, changed)`(開始日 ≦ 期限。編集した側を優先)、`GanttScale`(Day / Week / Month と 1 日あたりの DIP)、`GanttRules`(`Range(tasks, today)` = 表示範囲、`XOf(date)` / `DateAt(x)`、`Bar(task)` → 種類〔Span / DueOnly / StartOnly / None〕と開始・終了の位置、`Ticks(range, scale, weekStart)` = 目盛り〔月・週・日の見出しと週末〕、`Snap`、`MoveBy` / `ResizeStart` / `ResizeEnd`〔段階 4。`TaskDateRules` を通す〕)。純粋関数で、`GanttRulesTests` / `TaskDateRulesTests` で固定(境界: 開始 = 期限、月またぎ、うるう日、範囲が 1 日だけ)。`RecurrenceCalculator` は変えず、`TaskCompletionService` が次回の開始日を期限と同じ日数ずらす。
 - **Data(G1)**: `Task.StartDate`(`DateTime?`、`start_date`)。マイグレーション `AddTaskStartDate`(null 許容の列の追加のみ。既存データは null)。インデックスは付けない(絞り込みに使わず、ガントは表示中の一覧を使うため)。`TodoService` の更新(`UpdateTaskAsync` など)で `TaskDateRules.Normalize` を通す。CSV(列「開始日」。インポートは列が無くても読める。`CsvRules` の列定義を拡張)・Markdown(開始日があれば「開始 〜 期限」)。ガント用のデータは**表示中のフィルターで取った一覧**(`GetTasksAsync(filter)`)を使い、新しいクエリは作らない(「日付なし」は同じ一覧から App で分ける)。

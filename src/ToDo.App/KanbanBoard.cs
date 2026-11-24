@@ -174,6 +174,7 @@ public sealed class KanbanBoard : UserControl
             AllowDrop = true,
             CanReorderItems = false,
             MinHeight = 64,
+            Padding = new Thickness(0, 0, 10, 0),   // 列内の縦スクロールバーとカードが重ならないように
             Background = new SolidColorBrush(Colors.Transparent),   // 空の列でもドロップを受けられるように
             Tag = status.Id,
         };

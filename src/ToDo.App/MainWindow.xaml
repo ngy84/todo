@@ -113,7 +113,7 @@
                 <TextBox x:Name="TagSearchBox" PlaceholderText="タグを検索" Text="{x:Bind VM.TagSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          Visibility="{x:Bind VM.HasManyTags, Mode=OneWay}" AutomationProperties.Name="タグを検索" />
                 <ListView x:Name="TagFilterList" ItemsSource="{x:Bind VM.TagList}"
-                          SelectionMode="Multiple" MaxHeight="220" SelectionChanged="TagFilterList_SelectionChanged"
+                          SelectionMode="Multiple" MaxHeight="220" Padding="0,0,12,0" SelectionChanged="TagFilterList_SelectionChanged"
                           ContextRequested="List_ContextRequested" PointerMoved="List_PointerMoved" PointerExited="List_PointerExited"
                           AutomationProperties.Name="タグで絞り込み">
                     <ListView.ItemTemplate>
@@ -319,7 +319,7 @@
                      KeyDown="QuickAddBox_KeyDown" AutomationProperties.Name="タスクを追加" />
             <local:ReviewView x:Name="ReviewPanel" Grid.Row="3" Visibility="{x:Bind VM.ShowReview, Mode=OneWay}" />
             <local:KanbanBoard x:Name="Board" Grid.Row="3" Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" />
-            <ListView x:Name="TaskList" Grid.Row="3" ItemsSource="{x:Bind VM.Tasks}" Visibility="{x:Bind VM.ShowList, Mode=OneWay}"
+            <ListView x:Name="TaskList" Grid.Row="3" Padding="0,0,12,0" ItemsSource="{x:Bind VM.Tasks}" Visibility="{x:Bind VM.ShowList, Mode=OneWay}"
                       DoubleTapped="TaskList_DoubleTapped" Tapped="TaskList_Tapped" AutomationProperties.Name="タスク一覧"
                       ContextRequested="List_ContextRequested" PointerMoved="List_PointerMoved" PointerExited="List_PointerExited"
                       SelectionMode="Extended" SelectionChanged="TaskList_SelectionChanged"

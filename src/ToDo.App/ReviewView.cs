@@ -40,7 +40,7 @@ public sealed class ReviewView : UserControl
         _note.Text = "完了数: その日に完了したタスクの数(いま完了のものだけ)。予定作業数: 期限がその日のタスクと、今日のタスクに設定した日がその日のタスクの数(完了を含む。今日より先の 4 週間も表示)。"
                    + "色が濃いほど件数が多く、完了数は緑、予定作業数は青で表します。件数のあるマスをクリックすると、その日のタスクを一覧で表示します。期間と週の開始曜日は設定で変えられます。";
 
-        var panel = new StackPanel { Spacing = 20, Padding = new Thickness(0, 4, 0, 16) };
+        var panel = new StackPanel { Spacing = 20, Padding = new Thickness(0, 4, 16, 16) };
         var todaySection = new StackPanel { Spacing = 4 };
         todaySection.Children.Add(todayTitle);
         todaySection.Children.Add(_today);

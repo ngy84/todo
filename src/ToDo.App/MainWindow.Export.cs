@@ -119,7 +119,7 @@ public sealed partial class MainWindow
         var dlg = new ContentDialog
         {
             RequestedTheme = UiColors.Theme,
-            Title = "CSV からタスクを追加", Content = new ScrollViewer { Content = panel, MaxHeight = 420 },
+            Title = "CSV からタスクを追加", Content = new ScrollViewer { Content = new Border { Child = panel, Padding = new Thickness(0, 0, 16, 0) }, MaxHeight = 420 },
             PrimaryButtonText = "追加", CloseButtonText = "キャンセル", DefaultButton = ContentDialogButton.Primary, XamlRoot = Root.XamlRoot,
         };
         if (await dlg.ShowAsync() != ContentDialogResult.Primary) return;

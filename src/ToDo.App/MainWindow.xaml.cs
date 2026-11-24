@@ -37,6 +37,7 @@ public sealed partial class MainWindow : Window
         Native.WindowMinSize.EnsureAtLeast(hwnd, 1280, 800);
         VM.PropertyChanged += VM_PropertyChanged;
         WireKanbanBoard();
+        WireTodayProgress();                                             // 今日の消化状況(M13)
         VM.FiltersReset += VM_FiltersReset;
         DueTimePicker.TimeChanged += DueTimePicker_TimeChanged;
         NotifyTimePicker.TimeChanged += NotifyTimePicker_TimeChanged;

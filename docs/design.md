@@ -165,3 +165,8 @@ v0.7.5〜v0.7.11 の追加メモは docs/archive/design-history.md(通常は読�
 
 ## v0.12.0 の追加(独自のタイトルバー。D-029)
 - `MainWindow.xaml`: `Root` を 2 行(`TitleBarGrid` / `ContentGrid`)に。`MainWindow.TitleBar.cs`: `ConfigureTitleBar` / `UpdateTitleBarInsets` / `ApplyTitleBarTheme`(`ApplyTheme` から呼ぶ)/ `NavToggle_Click`。
+
+## v0.13.0 の追加(M13 今日の消化状況。D-030)
+- Core: `TodayProgress`(`Total` / `Done` / `Ratio` / `Label` / `Caption`)・`DayCount`・`TodayProgressRules`(`Compute` / `LastDays` / `BarHeight`)。純粋関数で、単体テスト(`TodayProgressTests`)。
+- Data: `TodoService.Progress.cs` の `GetTodayProgressAsync`(`ApplyFilter` の「今日」の条件に `HideDone = false` を渡して完了状態だけ取得)・`GetDailyCompletedAsync`(`CompletedAt >= 範囲の最初の日のローカル 0 時〔UTC〕` で絞り、ローカルに直して `LastDays`)。スキーマの変更なし。
+- App: `MainViewModel.RefreshTodayProgressAsync`(`RefreshCountsAsync` の最後に呼ぶ。「今日」ビューのときだけ集計し、`ShowTodayProgress` / `CurrentTodayProgress` / `DailyCounts` を更新して `TodayProgressUpdated` を発行。世代番号で古い結果を捨てる)。`MainWindow.xaml` の `TodayProgressPanel`(見出しの `StackPanel` の最後。`ShowTodayProgress` で表示)・`MainWindow.Progress.cs`(`WireTodayProgress`: イベントとの接続と 30 秒のタイマー〔日跨ぎで `ReloadTasksAsync`〕、`RenderTodayProgress`: リング・文言・棒を描く。`ApplyTheme` からも呼ぶ)。

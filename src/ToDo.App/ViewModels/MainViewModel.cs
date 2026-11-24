@@ -307,6 +307,38 @@ public partial class MainViewModel : ObservableObject
     public async Task RefreshCountsAsync()
     {
         foreach (var item in SmartViews) item.Count = await _svc.CountAsync(item.View);
+        await RefreshTodayProgressAsync();
+    }
+
+    // ───────── 今日の消化状況(M13。D-030) ─────────
+
+    private int _progressVersion;
+
+    /// <summary>「今日」ビューを開いているときだけ、進捗リング + 直近 7 日の棒を出す。</summary>
+    [ObservableProperty] private bool _showTodayProgress;
+
+    public TodayProgress CurrentTodayProgress { get; private set; }
+    public IReadOnlyList<DayCount> DailyCounts { get; private set; } = Array.Empty<DayCount>();
+
+    /// <summary>進捗・日別の完了数を表示用に更新した(ウィンドウが描き直す)。</summary>
+    public event Action? TodayProgressUpdated;
+
+    /// <summary>完了・未完了・追加・削除・日付の変更など、一覧を読み直すたびに呼ばれる(<see cref="RefreshCountsAsync"/> から)。</summary>
+    public async Task RefreshTodayProgressAsync()
+    {
+        var version = ++_progressVersion;
+        if (SelectedView?.View != SmartView.Today)
+        {
+            ShowTodayProgress = false;
+            return;
+        }
+        var progress = await _svc.GetTodayProgressAsync();
+        var daily = await _svc.GetDailyCompletedAsync();
+        if (version != _progressVersion) return;   // より新しい更新が始まっている
+        CurrentTodayProgress = progress;
+        DailyCounts = daily;
+        ShowTodayProgress = true;
+        TodayProgressUpdated?.Invoke();
     }
 
     // ───────── ペインの開閉(D-022) ─────────

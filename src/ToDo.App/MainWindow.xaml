@@ -287,6 +287,25 @@
                     <ToggleButton x:Name="HideDoneToggle" Content="完了を隠す" Click="HideDoneToggle_Click" />
                 </StackPanel>
                 </ScrollViewer>
+                <!-- 今日の消化状況(M13。「今日」ビューだけ): 進捗リング + 直近 7 日の完了数の棒(コードで描く。MainWindow.Progress.cs) -->
+                <Grid x:Name="TodayProgressPanel" Visibility="{x:Bind VM.ShowTodayProgress, Mode=OneWay}" ColumnSpacing="16" Padding="0,4,0,2"
+                      AutomationProperties.Name="今日の消化状況">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Width="64" Height="64" VerticalAlignment="Center">
+                        <ProgressRing x:Name="TodayRing" IsIndeterminate="False" Minimum="0" Maximum="100" Value="0" Width="64" Height="64"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Name="TodayRingText" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Style="{StaticResource CaptionTextBlockStyle}" AutomationProperties.AccessibilityView="Raw" />
+                    </Grid>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock x:Name="TodayCaption" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                        <StackPanel x:Name="WeekBars" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Left"
+                                    AutomationProperties.Name="直近 7 日の完了数" />
+                    </StackPanel>
+                </Grid>
             </StackPanel>
             <TextBox x:Name="SearchBox" Grid.Row="1" PlaceholderText="検索(タイトル・メモ・サブタスク・タグ)"
                      TextChanged="SearchBox_TextChanged" AutomationProperties.Name="検索" />

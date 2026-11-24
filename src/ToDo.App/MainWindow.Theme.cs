@@ -62,6 +62,7 @@ public sealed partial class MainWindow
         ConfigureFadeBrushes();
         ApplyPaneLayout();
         RebuildBoard();     // かんばんの見出し・カードの枠線は、作るときの色なので作り直す
+        RenderTodayProgress();   // 棒の色も、作るときのテーマの色なので描き直す
     }
 
     // ───────── グループの色 ─────────

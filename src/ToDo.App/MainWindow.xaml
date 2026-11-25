@@ -338,7 +338,7 @@
                 </ListView.GroupStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:TaskVM">
-                        <Grid ColumnSpacing="8" Padding="0,2" Background="Transparent" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
+                        <Grid ColumnSpacing="2" Padding="0,2" Background="Transparent" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
                               ContextRequested="Row_ContextRequested">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -346,10 +346,10 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <CheckBox Tag="{x:Bind}" IsChecked="{x:Bind IsDone, Mode=OneWay}"
-                                      Click="TaskCheck_Click" MinWidth="0" AutomationProperties.Name="完了" />
+                                      Click="TaskCheck_Click" MinWidth="0" Width="24" Padding="0" AutomationProperties.Name="完了" />
                             <Button Grid.Column="1" Tag="{x:Bind}" Content="{x:Bind FlagGlyph, Mode=OneWay}"
                                     Opacity="{x:Bind FlagOpacity, Mode=OneWay}" Click="TaskFlag_Click"
-                                    Background="Transparent" BorderThickness="0" Padding="6,2"
+                                    Background="Transparent" BorderThickness="0" Padding="4,2" MinWidth="0"
                                     AutomationProperties.Name="フラグ" />
                             <!-- タイトル列。StackPanel だと子要素が列の幅を超えて配置され、右隣の期限と重なるため、Grid で列の幅に収める -->
                             <Grid Grid.Column="2" VerticalAlignment="Center">

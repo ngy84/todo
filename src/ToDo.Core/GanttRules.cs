@@ -190,6 +190,17 @@ public static class GanttRules
         }
     }
 
+    /// <summary>期限切れのバーの強調(赤)にする部分(D-033)。バーの右端(期限の側)の 1 日ぶん(最小 <see cref="OverdueCapMinWidth"/>。バーより長くならない)。◆ のマークは全体。</summary>
+    public static GanttRect OverdueCap(GanttRect bar, GanttBarKind kind, GanttScale scale)
+    {
+        if (kind == GanttBarKind.DueOnly) return bar;
+        var width = Math.Min(bar.Width, Math.Max(DipsPerDay(scale), OverdueCapMinWidth));
+        return new GanttRect(bar.X + bar.Width - width, width);
+    }
+
+    /// <summary>期限切れの強調の最小の幅(月の段階の 1 日 = 3 DIP でも見えるように)。</summary>
+    public const double OverdueCapMinWidth = 6;
+
     /// <summary>週末(土・日)か。背景を薄くするために使う(祝日は扱わない)。</summary>
     public static bool IsWeekend(DateTime d) => d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
 

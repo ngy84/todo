@@ -1,7 +1,11 @@
 namespace ToDo.Core;
 
-/// <summary>ガントに載せる 1 件(表示中の一覧の 1 タスク)。</summary>
-public sealed record GanttItem(Guid Id, string Title, string SectionName, DateTime? Start, DateTime? Due, bool IsDone);
+/// <summary>
+/// ガントに載せる 1 件(表示中の一覧の 1 タスク)。<paramref name="DueHasTime"/> は期限切れの判定、<paramref name="StatusColor"/>(<c>#RRGGBB</c>)・<paramref name="StatusName"/> は
+/// バーの色と読み上げ・ツールチップに使う(省略できる)。
+/// </summary>
+public sealed record GanttItem(Guid Id, string Title, string SectionName, DateTime? Start, DateTime? Due, bool IsDone,
+    bool DueHasTime = false, string? StatusColor = null, string StatusName = "");
 
 public enum GanttRowKind
 {
@@ -141,6 +145,34 @@ public static class GanttLayout
         var max = Math.Max(0, total - viewportWidth);
         return Math.Clamp(target, 0, max);
     }
+
+    /// <summary>これより狭い幅(DIP)では、タスクの列を畳んで、バーの上にタイトルを重ねる(360 DIP の最小幅で使えるようにする。D-033)。</summary>
+    public const double NarrowBelowWidth = 560;
+
+    /// <summary>タスクの列の幅(DIP)の上限と下限。</summary>
+    public const double ListColumnMax = 260;
+    public const double ListColumnMin = 160;
+
+    /// <summary>ガント全体の幅が狭く、タスクの列を畳むか。</summary>
+    public static bool IsNarrow(double totalWidth) => totalWidth < NarrowBelowWidth;
+
+    /// <summary>タスクの列の幅(DIP)。狭いときは 0(畳む)。広いときは全体の 1/3 を、上限・下限の間に収める。</summary>
+    public static double ListColumnWidth(double totalWidth) =>
+        IsNarrow(totalWidth) ? 0 : Math.Clamp(totalWidth / 3, ListColumnMin, ListColumnMax);
+
+    /// <summary>
+    /// 狭いとき、バーの上に重ねるタイトルの左端(DIP)。バーが左へスクロールで半分隠れても、見えている左端(<paramref name="scrollX"/>)に
+    /// 寄せて読めるようにする(ただしバーの右端からはみ出さない)。バーの左に <see cref="LabelPadding"/> の余白を置く。
+    /// </summary>
+    public static double LabelX(GanttRect bar, double scrollX, double labelWidth)
+    {
+        var left = Math.Max(bar.X, scrollX) + LabelPadding;
+        var maxLeft = bar.X + bar.Width - labelWidth;               // バーの右端に収まる最大の位置
+        if (maxLeft < bar.X + LabelPadding) return bar.X + LabelPadding;   // タイトルがバーより長い: バーの左端に置く
+        return Math.Min(left, maxLeft);
+    }
+
+    public const double LabelPadding = 4;
 
     /// <summary>今日の縦線の位置(今日の日の中央。DIP)。範囲の外なら null。</summary>
     public static double? TodayLineX(GanttRange range, DateTime today, GanttScale scale) =>

@@ -8,7 +8,13 @@ function Close-Settings { Press-Dialog "閉じる"; Start-Sleep -Milliseconds 70
 # 設定画面の下の方にあるボタンは画面外(オフスクリーン)になる。フォーカスすると画面内へスクロールされるので、
 # フォーカスして Enter で「キーを押してください」の状態にしてから、割り当てるキーを送る
 function Find-Btn([string]$name) {
-    return @(Find-All $CT::Button | Where-Object { $_.Current.Name -eq $name })[0]
+    # 画面外(ダイアログのスクロールの先)のボタンも UI オートメーションの要素としては存在するので、ScrollItemPattern で見える位置へ送る
+    $b = @((Get-Root).FindAll($TS::Descendants, (Cond-Type $CT::Button)) | Where-Object { $_.Current.Name -eq $name })[0]
+    if ($b) {
+        $sp = $null
+        if ($b.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern, [ref]$sp)) { try { $sp.ScrollIntoView(); Start-Sleep -Milliseconds 300 } catch {} }
+    }
+    return $b
 }
 # ダイアログの内容が長くて見えていないボタンは、UI オートメーションの要素として出てこない。縦スクロールバーの「大きく進む」で下へ送って探す
 function Find-Btn-Scrolling([string]$name) {
@@ -41,15 +47,7 @@ try {
     Open-Settings
     $rows = @("新しいタスク(追加欄へ移動)", "検索", "添付の貼り付け(入力欄以外)", "タスクを削除(一覧にフォーカス)", "完了/未完了の切替(一覧にフォーカス)", "検索語を消去(検索欄にフォーカス)")
     # 設定画面が縦に長い(テーマの選択などが増えた)ため、スクロールしながら集める(画面外の要素は UI オートメーションに出てこない)
-    $names = @()
-    for ($k = 0; $k -lt 8; $k++) {
-        $names += @(Find-All $CT::Button | ForEach-Object { $_.Current.Name } | Where-Object { $_ -like "*のキー: *" })
-        $more = Find-El -Name "垂直方向に大きく進む" -Timeout 0.5
-        if (-not $more) { break }
-        try { Invoke-El $more } catch { break }
-        Start-Sleep -Milliseconds 400
-    }
-    $names = @($names | Select-Object -Unique)
+    $names = @((Get-Root).FindAll($TS::Descendants, (Cond-Type $CT::Button)) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -like "*のキー: *" } | Select-Object -Unique)
     Check "V-079a" ($names.Count -eq 6) "設定画面に 6 つのコマンドと現在のキーが表示される: $($names -join ' / ')"
 
     # ── 変更 ──

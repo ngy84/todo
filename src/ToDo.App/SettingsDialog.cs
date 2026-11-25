@@ -269,6 +269,7 @@ public static class SettingsDialog
             var target = command is { } c && rowErrors.TryGetValue(c, out var rowText) ? rowText : generalError;
             target.Text = message;
             target.Visibility = Visibility.Visible;
+            target.UpdateLayout();         // 表示にした直後はまだ大きさが決まっておらず、下で動かせないため、先にレイアウトを確定する
             target.StartBringIntoView();   // 一覧がスクロールされていても、理由が見える位置まで動かす
         }
         async Task Commit()

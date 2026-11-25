@@ -167,3 +167,21 @@ public class TaskSubLineTiersTests
         Assert.Equal("", t[1].Due);
     }
 }
+
+/// <summary>かんばんのカードの補助行(v0.18.3)。</summary>
+public class CardTextTests
+{
+    private const string S = TaskSubLineRules.Separator;
+
+    [Fact] public void AllParts_InOrder_WithSeparator() =>
+        Assert.Equal($"G / S{S}▶ 12/1(火) から{S}#a #b{S}🔔 11/26 09:00{S}📎 2",
+            TaskSubLineRules.ComposeCardText("G / S", "▶ 12/1(火) から", "#a #b", "🔔 11/26 09:00", "📎 2"));
+
+    [Fact] public void EmptyParts_AreSkipped_WithoutExtraSeparators() =>
+        Assert.Equal($"▶ 12/1(火) から{S}📎 1", TaskSubLineRules.ComposeCardText("", "▶ 12/1(火) から", "", "", "📎 1"));
+
+    [Fact] public void AllEmpty_IsEmpty() => Assert.Equal("", TaskSubLineRules.ComposeCardText("", "", "", "", ""));
+
+    [Fact] public void WithoutStartMark_MatchesTheOldLayout() =>
+        Assert.Equal($"S{S}#a{S}🔔 x{S}📎 1", TaskSubLineRules.ComposeCardText("S", "", "#a", "🔔 x", "📎 1"));
+}

@@ -220,11 +220,11 @@ public partial class TaskVM : ObservableObject
         NotifyText = t.NotifyAt is { } notifyUtc ? "🔔 " + FormatDue(NotifyRules.ToLocal(notifyUtc), true) : "";
         AttachText = t.Attachments.Count > 0 ? $"📎 {t.Attachments.Count}" : "";
         UpdateCardThumbnail(t);
-        SubText = string.Join("   ", new[] { _showLocation ? (_sectionOnly ? SectionName : Location) : "", TagsText, NotifyText, AttachText }.Where(s => s.Length > 0));
+        _startMark = IsDone ? "" : TaskDateRules.StartMark(t.StartDate, localNow);       // カードにも、一覧の行と同じ開始前の印を出す
+        SubText = TaskSubLineRules.ComposeCardText(_showLocation ? (_sectionOnly ? SectionName : Location) : "", _startMark, TagsText, NotifyText, AttachText);
         HasSubText = SubText.Length > 0;
 
         StatusBrush = UiColors.Brush(t.Status?.Color);
-        _startMark = IsDone ? "" : TaskDateRules.StartMark(t.StartDate, localNow);
         RebuildLines();
     }
 

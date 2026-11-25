@@ -49,6 +49,13 @@ public static class TaskSubLineRules
             Full: full);
     }
 
+    /// <summary>
+    /// かんばんのカードの補助行(所属 → 開始前の印 → タグ → 通知 → 添付)。空の要素は出さず、区切りでつなぐ。
+    /// 期限・進捗はカードが別に表示するため含めない。
+    /// </summary>
+    public static string ComposeCardText(string location, string startMark, string tags, string notify, string attach) =>
+        string.Join(Separator, new[] { location, startMark, tags, notify, attach }.Where(s => !string.IsNullOrEmpty(s)));
+
     /// <summary>段の数(タイトルの下。使わない段は空)。</summary>
     public const int TierCount = 3;
 

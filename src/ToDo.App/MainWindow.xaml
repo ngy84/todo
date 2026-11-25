@@ -294,6 +294,9 @@
                             Click="ManageStatusButton_Click" AutomationProperties.Name="ステータスを管理" />
                     <ToggleButton x:Name="KanbanToggle" Content="かんばん" Visibility="{x:Bind VM.CanKanban, Mode=OneWay}"
                                   Click="KanbanToggle_Click" AutomationProperties.Name="かんばん表示" />
+                    <ToggleButton x:Name="GanttToggle" Content="ガント" Visibility="{x:Bind VM.CanGantt, Mode=OneWay}"
+                                  Click="GanttToggle_Click" AutomationProperties.Name="ガントチャート表示"
+                                  ToolTipService.ToolTip="期間(開始日 〜 期限)をバーで表示します。グループまたはセクションを選んでいるときに使えます" />
                     <Button x:Name="OpenDetailButton" Content="詳細を開く" Visibility="Collapsed" Click="OpenDetail_Click"
                             AutomationProperties.Name="詳細を開く" />
                     <ToggleButton x:Name="HideDoneToggle" Content="完了を隠す" IsEnabled="{x:Bind VM.NoDayFilter, Mode=OneWay}" Click="HideDoneToggle_Click" />
@@ -319,6 +322,7 @@
                      KeyDown="QuickAddBox_KeyDown" AutomationProperties.Name="タスクを追加" />
             <local:ReviewView x:Name="ReviewPanel" Grid.Row="3" Visibility="{x:Bind VM.ShowReview, Mode=OneWay}" />
             <local:KanbanBoard x:Name="Board" Grid.Row="3" Visibility="{x:Bind VM.ShowKanban, Mode=OneWay}" />
+            <local:GanttView x:Name="GanttPanel" Grid.Row="3" Visibility="{x:Bind VM.ShowGantt, Mode=OneWay}" />
             <ListView x:Name="TaskList" Grid.Row="3" Padding="0,0,12,0" ItemsSource="{x:Bind VM.Tasks}" Visibility="{x:Bind VM.ShowList, Mode=OneWay}"
                       DoubleTapped="TaskList_DoubleTapped" Tapped="TaskList_Tapped" AutomationProperties.Name="タスク一覧"
                       ContextRequested="List_ContextRequested" PointerMoved="List_PointerMoved" PointerExited="List_PointerExited"
@@ -489,7 +493,7 @@
                               Click="TodayToggle_Click" AutomationProperties.Name="今日のタスクにする"
                               ToolTipService.ToolTip="期限とは別に「今日」へ入れます。完了するか外すまで、翌日以降も「今日」に残ります(持ち越し)" />
                 <TextBlock x:Name="TodayStartNote" Visibility="Collapsed" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.Name="今日に表示されない理由" />
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
                 <!-- 開始日(M14 G1。D-033)。日付だけ。期限より後にすると期限を揃える(下の注記で知らせる) -->
                 <StackPanel Spacing="6">
@@ -504,7 +508,7 @@
                         <Button Grid.Column="1" Content="解除" Click="StartClear_Click" AutomationProperties.Name="開始日を解除" />
                     </Grid>
                     <TextBlock x:Name="DateNoticeText" Visibility="Collapsed" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.Name="日付の調整の通知" />
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
 
                 <StackPanel Spacing="6">

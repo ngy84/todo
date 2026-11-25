@@ -66,5 +66,6 @@ public sealed partial class MainWindow
     {
         TodayProgressPanel.Redraw();
         ReviewPanel.Redraw();
+        GanttPanel.Redraw();
     }
 }

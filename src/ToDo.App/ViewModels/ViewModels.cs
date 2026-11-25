@@ -179,8 +179,12 @@ public partial class TaskVM : ObservableObject
     /// <summary>ステータスの色丸の色(ステータスに設定した色)。</summary>
     [ObservableProperty] private Microsoft.UI.Xaml.Media.Brush? _statusBrush;
 
+    /// <summary>ガントに載せる 1 件(開始日・期限・ステータスの色など。D-033)。</summary>
+    public GanttItem GanttItem { get; private set; } = null!;
+
     public void Update(TaskItem t)
     {
+        GanttItem = GanttItems.From(t);
         StatusId = t.StatusId;
         SectionId = t.SectionId;
         SectionName = t.Section?.Name ?? SectionName;

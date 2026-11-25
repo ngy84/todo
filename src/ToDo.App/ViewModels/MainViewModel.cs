@@ -63,9 +63,16 @@ public partial class MainViewModel : ObservableObject
     /// <summary>かんばん表示を選んでいるか(グループ文脈のときだけ実際に表示される)。</summary>
     [ObservableProperty] private bool _isKanban;
 
+    /// <summary>ガントチャート表示を選んでいるか(かんばんとは同時に選べない。グループ文脈のときだけ実際に表示される。保存しない。D-033)。</summary>
+    [ObservableProperty] private bool _isGantt;
+
     /// <summary>かんばん対象のグループ(グループ/セクション選択中)。スマートビュー選択中は null。</summary>
     public Guid? CurrentGroupId => SelectedView == null && SelectedNode != null ? SelectedNode.GroupId : null;
     public bool CanKanban => CurrentGroupId != null;
+
+    /// <summary>ガントを使えるか(かんばんと同じ。グループまたはセクションを選択中。スマートビューでは使えない。D-033)。</summary>
+    public bool CanGantt => CurrentGroupId != null;
+    public bool ShowGantt => IsGantt && CanGantt;
 
     /// <summary>グループ(セクションではなく)を選択しているか。配下の全セクションのタスクを表示する。</summary>
     public NavNode? CurrentGroupNode => SelectedView == null && SelectedNode is { IsGroup: true } g ? g : null;
@@ -82,14 +89,14 @@ public partial class MainViewModel : ObservableObject
     public bool ShowGroupedList => IsGroupList && EffectiveGroupBySection;
 
     /// <summary>「セクション別」トグルを出すか(グループ選択中の一覧、またはかんばん。未分類では出さない)。</summary>
-    public bool ShowSectionToggle => (ShowKanban || IsGroupList) && !IsInboxContext;
+    public bool ShowSectionToggle => (ShowKanban || IsGroupList || ShowGantt) && !IsInboxContext;
     public string QuickAddPlaceholder =>
         SelectedView?.View == SmartView.Today ? "未分類に追加して Enter(今日のタスクになります)"
         : SelectedView?.View == SmartView.All ? "未分類に追加して Enter"
         : IsInboxContext ? "未分類に追加して Enter"
         : CurrentGroupNode != null ? $"「{StatusRules.DefaultSectionName}」セクションに追加して Enter"
         : "タスクを追加して Enter";
-    public bool ShowKanban => IsKanban && CanKanban;
+    public bool ShowKanban => IsKanban && CanKanban && !IsGantt;
 
     /// <summary>「ふりかえり」(統計の画面)を開いているか(M16。D-031)。</summary>
     public bool IsReview => SelectedView?.View == SmartView.Review;
@@ -97,7 +104,7 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>検索・追加欄・ツールバー(一覧のための操作)を出すか。「ふりかえり」では隠す。</summary>
     public bool ShowTaskTools => !IsReview;
-    public bool ShowList => !ShowKanban && !IsReview;
+    public bool ShowList => !ShowKanban && !ShowGantt && !IsReview;
 
     /// <summary>かんばんの列(= グループのステータス、並び順どおり)。</summary>
     public ObservableCollection<Status> KanbanStatuses { get; } = new();
@@ -253,6 +260,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (_activeDay is { } day) return DayFilterRules.Title(day.Kind, day.Date);
         if (ShowKanban && Nodes.FirstOrDefault(x => x.Id == CurrentGroupId) is { } kg) return kg.Name + " — かんばん";
+        if (ShowGantt && Nodes.FirstOrDefault(x => x.Id == CurrentGroupId) is { } gg) return gg.Name + " — ガント";
         if (SelectedView is { } v) return v.Name;
         if (CurrentSection is { } s)
         {
@@ -303,6 +311,8 @@ public partial class MainViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CurrentGroupId));
         OnPropertyChanged(nameof(CanKanban));
+        OnPropertyChanged(nameof(CanGantt));
+        OnPropertyChanged(nameof(ShowGantt));
         OnPropertyChanged(nameof(ShowKanban));
         OnPropertyChanged(nameof(ShowList));
         OnPropertyChanged(nameof(IsReview));
@@ -334,6 +344,14 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnIsKanbanChanged(bool value)
     {
+        if (value && IsGantt) { IsGantt = false; return; }     // かんばんとガントは同時に選べない(IsGantt の変更が読み直す)
+        NotifyKanbanState();
+        _ = ReloadTasksAsync();
+    }
+
+    partial void OnIsGanttChanged(bool value)
+    {
+        if (value && IsKanban) IsKanban = false;               // 同上(かんばんを外す)
         NotifyKanbanState();
         _ = ReloadTasksAsync();
     }

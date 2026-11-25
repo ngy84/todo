@@ -10,10 +10,10 @@ function Find-Named([string]$pattern) {
     return @($all | Where-Object { $_.Current.Name -like $pattern -and -not $_.Current.IsOffscreen })
 }
 function Start-Clear { Invoke-El (Find-El -Name "開始日を解除" -Type $CT::Button -Timeout 3); Start-Sleep -Milliseconds 700 }
-function Notice-Text { $e = Find-El -Name "日付の調整の通知" -Timeout 1; if ($e) { return $e.Current.Name } else { return "" } }
+function Notice-Text { $e = Find-El -Id "DateNoticeText" -Timeout 1; if ($e) { return $e.Current.Name } else { return "" } }
 # 補助行(行の中の文字)に、指定の語を含むものがあるか
 function Row-Has([string]$title, [string]$part) { return @(Row-Texts $title | Where-Object { $_ -like "*$part*" }).Count -gt 0 }
-function Today-Note { $e = Find-El -Name "今日に表示されない理由" -Timeout 1; if ($e) { return $e.Current.Name } else { return "" } }
+function Today-Note { $e = Find-El -Id "TodayStartNote" -Timeout 1; if ($e) { return $e.Current.Name } else { return "" } }
 
 try {
     $today = Get-Date

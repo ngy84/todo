@@ -37,6 +37,7 @@ public sealed partial class MainWindow : Window
         Native.WindowMinSize.EnsureAtLeast(hwnd, 1280, 800);
         VM.PropertyChanged += VM_PropertyChanged;
         WireKanbanBoard();
+        WireGantt();
         WireTodayProgress();                                             // 今日の消化状況(M13)
         VM.FiltersReset += VM_FiltersReset;
         DueTimePicker.TimeChanged += DueTimePicker_TimeChanged;
@@ -144,6 +145,7 @@ public sealed partial class MainWindow : Window
                 break;
             case nameof(MainViewModel.SelectedTask):
                 Board.Select(VM.SelectedTask?.Id);
+                GanttPanel.Select(VM.SelectedTask?.Id);
                 // 複数選択中は、一覧の選択を VM から上書きしない(詳細が空なだけで、選択は残す)
                 if (!VM.IsBulk && !ReferenceEquals(TaskList.SelectedItem, VM.SelectedTask))
                     TaskList.SelectedItem = VM.SelectedTask;
@@ -493,7 +495,46 @@ public sealed partial class MainWindow : Window
         Board.Rebuild(VM.KanbanStatuses.ToList(), VM.Tasks.ToList(), VM.EffectiveGroupBySection, VM.KanbanSections, VM.SelectedTask?.Id);
     }
 
-    private void KanbanToggle_Click(object sender, RoutedEventArgs e) => VM.IsKanban = KanbanToggle.IsChecked == true;
+    private void KanbanToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (KanbanToggle.IsChecked == true) GanttToggle.IsChecked = false;      // かんばんとガントは同時に選べない
+        VM.IsKanban = KanbanToggle.IsChecked == true;
+    }
+
+    // ───────── ガントチャート(M14 G2。D-033) ─────────
+
+    private Guid? _ganttKey;       // 前回描いたときのグループ / セクション(変わったら今日の位置から見せる)
+
+    private void WireGantt()
+    {
+        VM.TasksReloaded += RebuildGantt;
+        GanttPanel.TaskSelected += id =>
+        {
+            if (VM.Tasks.FirstOrDefault(t => t.Id == id) is not { } t) return;
+            VM.SelectedTask = t;
+            if (_mode == LayoutMode.Narrow) OpenDetail();      // 狭いときは詳細を全面に重ねる(かんばんのカードと同じ)
+        };
+        GanttPanel.TaskOpened += id =>
+        {
+            if (VM.Tasks.FirstOrDefault(t => t.Id == id) is { } t) VM.SelectedTask = t;
+            if (VM.SelectedTask != null && _detailPlacement == DetailPlacement.Hidden) OpenDetail();
+        };
+    }
+
+    private void RebuildGantt()
+    {
+        if (!VM.ShowGantt) { _ganttKey = null; return; }
+        var key = VM.SelectedNode?.Id;
+        var first = _ganttKey != key;
+        _ganttKey = key;
+        GanttPanel.Rebuild(VM.Tasks.Select(t => t.GanttItem).ToList(), VM.EffectiveGroupBySection, VM.SelectedTask?.Id, scrollToToday: first);
+    }
+
+    private void GanttToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (GanttToggle.IsChecked == true) KanbanToggle.IsChecked = false;      // かんばんとガントは同時に選べない
+        VM.IsGantt = GanttToggle.IsChecked == true;
+    }
 
 
     private async void ManageStatusButton_Click(object sender, RoutedEventArgs e) =>

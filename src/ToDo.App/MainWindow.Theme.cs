@@ -73,6 +73,7 @@ public sealed partial class MainWindow
         DuePicker.FirstDayOfWeek = UiSettings.WeekStartForPicker;
         StartPicker.FirstDayOfWeek = UiSettings.WeekStartForPicker;
         NotifyDatePicker.FirstDayOfWeek = UiSettings.WeekStartForPicker;
+        GanttPanel.Redraw();       // ガントの週の目盛りも、週の開始曜日に合わせる
     }
 
     // ───────── グループの色 ─────────

@@ -91,3 +91,43 @@ v0.1.0 実装との差異メモと、v0.2.0〜v0.7.0 の追加メモ。通常は
 ### v0.7.11 の追加(M9 9-4)
 - App: `MainWindow.RowMenus`(行メニューの定義・右クリック/キーボード/「…」からの表示・「…」の表示制御)、行テンプレート(タスク・ツリー・タグ)に `MoreButton`(Opacity 0 → ホバー/フォーカス/選択で 1)、`TaskVM.IsFlagged`。
 
+## 16. v0.7.12〜v0.12.3 の追加(v0.17.3 で design.md から移動)
+
+### v0.7.12 の追加(M9 9-5)
+- Core: `PaneLayoutRules` を段階(`LayoutMode`: 広い/中/狭い)と詳細の表示(`DetailPlacement`: なし/右のペイン/全面に重ねる)の規則に作り直した(最小サイズ 360 x 480、しきい値 700・900)。
+- App: `MainWindow.Layout`(`ApplyPaneLayout` が段階に応じて列幅・オーバーレイ・ボタンを切り替える)、`DialogLayout`(ダイアログの高さをウィンドウに収める)、ツールバーの `ScrollViewer`、`NavScrim`(左ナビのオーバーレイの背景)、`DetailBackButton`。最小サイズは `PaneLayoutRules.MinWindowWidth` / `MinWindowHeight`。
+- v0.7.12(修正): 一覧の行の 2 行目は TaskSubLineRules(Core)で組み立て、TaskVM.Line* を Run で並べる。行の右の列(期限・進捗・ステータス)は廃止。
+- v0.7.12(修正): 行の「…」は項目の右端に重ねる(MoreButton とフェードの矩形を 1 つの Grid にまとめ、その不透明度で出し入れ)。2 行目に期限のアイコン(📅)とステータスの色丸(TaskVM.StatusBrush)。
+
+
+### v0.7.13 の修正(画面操作テストの結果。D-023)
+- タグ検索は UpdateSourceTrigger=PropertyChanged。タスク一覧の Enter は AddHandler(handledEventsToo)で受ける(MainWindow.Shortcuts)。
+- 設定画面: ショートカットの拒否理由は行ごと(rowErrors)。バックアップ/復元は本文のボタン(押すとダイアログを閉じて、ExportAsync / RestoreAsync を実行)。
+- 行の「…」: List_PointerExited で CursorPosition(Native。GetCursorPos + ScreenToClient)を使い、窓外へ出たかを確認。
+- 添付のドロップ: AddFromDataPackageAsync は FileDrop(TryReadFileDropPathsAsync)を先に読む。Safe() は COM・IO・権限の例外も捕捉する。
+- 画面操作テスト(tests/ui): B0(B 用データ)・G1(バックアップ/復元)を追加。ホバーは Move-Mouse(mouse_event の絶対移動)。
+
+### v0.8.0 の追加(M15 突発タスク。D-025)
+- Core: `TodayRules`(今日ビューの対象・持ち越し)。`TaskSubLineRules.Compose` に `today` 引数(行の 2 行目の ☀ の印)。
+- Data: `Group.IsSystem`・`TaskItem.TodayOn`(マイグレーション `InboxAndTodayTask`)。`TodoService.Inbox.cs`: `GetOrCreateInboxAsync` / `GetInboxSectionAsync` / `CreateInboxTaskAsync` / `SetTaskTodayAsync`。システムグループは改名・削除・セクションの変更・並べ替えを拒否。`ApplyFilter` の「今日」は期限が今日 ∪ 今日のタスク。
+- App: `NavNode.IsInbox` / `InboxSectionId` / `Display`、`MainViewModel.IsInboxContext` / `EffectiveGroupBySection` / `ToggleTodayAsync`、「今日」「すべて」の追加(`AddTaskAsync`)、詳細ペインの `TodayToggle`、行・カードのメニュー。
+
+### v0.9.0 の追加(M10 一括操作。D-026)
+- Core: `BulkTextParser`(貼り付けテキスト → `ParsedTask`)。Data: `TodoService.Bulk.cs`(一括の完了・未完了・削除・移動・フラグ・今日、複数件の追加)と `BulkResult`。
+- App: `MainWindow.Bulk.cs`(一括操作パネル・メニュー・キー・貼り付け)、`MainViewModel.SetSelection` / `SelectedCount` / `IsBulk` / `Bulk*Async` / `AddTasksAsync`。
+
+### v0.10.0 の追加(M10-4 CSV・M11 Markdown。D-027)
+- Core: `Csv`(解析・書き出し・文字コード判定)、`TaskCsv`(`CsvTask` / `CsvImportPreview`)、`MarkdownExporter`(`MdGroup` / `MdSection` / `MdTask` / `MarkdownOptions`)。
+- Data: `TodoService.Export.cs`(`GetCsvTasksAsync` / `GetMarkdownGroupAsync` / `ImportCsvAsync`)。
+- App: `MainWindow.Export.cs`(メニュー項目・ファイル選択・プレビューと確認ダイアログ・クリップボード)、`MainViewModel.ImportCsvAsync` ほか。
+
+### v0.11.0 の追加(M12 テーマ。D-028)
+- Core: `ThemeRules`(`ThemeMode` / `ThemePreset` / `ThemeColors` / `Resolve` / `Shades`)、`ContrastRules`、`GroupColorRules`。Data: `SettingKeys.ThemeMode` / `ThemePreset`、`TodoService.SetGroupColorAsync`。
+- App: `MainWindow.Theme.cs`(`ApplyTheme`・グループの色の選択)、`ThemeManager`(起動時のアクセント色)、設定画面の「テーマ」「配色」、`NavNode.Color` / `DotText` / `ColorBrush`。
+
+### v0.12.2〜v0.12.3 の追加(ダークモードの点検・余白。D-028・D-029)
+- App: `UiColors.Theme`(`ApplyTheme` が設定する Light / Dark)と、それで解決する `UiColors.ThemeBrush`(`ThemeDictionaries` を再帰探索)。`MainWindow.Fade.cs` の `ThemeColor` も同じ経路。ContentDialog・Flyout は `RequestedTheme = UiColors.Theme`。期限切れ・今日の文字色は `MainWindow.xaml` の `OverdueTextBrush` / `TodayTextBrush`(`ConfigureFadeBrushes` がライト/ダークで切替)、かんばんのカードは `KanbanCard.xaml` の ThemeDictionaries。`ApplyTheme` の最後で `RebuildBoard()`。
+- Core: `ThemeRules.Resolve` のスタンダード(ライト)の `Layer` を `#F3F3F3` に。`PaneLayoutRules.NavRailWidth` = 36。ハンバーガー・レールのボタンは 28 x 28 DIP(`MainWindow.xaml`)。
+
+### v0.12.0 の追加(独自のタイトルバー。D-029)
+- `MainWindow.xaml`: `Root` を 2 行(`TitleBarGrid` / `ContentGrid`)に。`MainWindow.TitleBar.cs`: `ConfigureTitleBar` / `UpdateTitleBarInsets` / `ApplyTitleBarTheme`(`ApplyTheme` から呼ぶ)/ `NavToggle_Click`。

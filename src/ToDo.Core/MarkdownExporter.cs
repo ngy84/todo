@@ -9,7 +9,7 @@ public sealed record MdSubtask(string Title, bool IsDone);
 /// <summary>Markdown 出力するタスク。</summary>
 public sealed record MdTask(
     string Title, bool IsDone, DateTime? Due, bool DueHasTime, IReadOnlyList<string> Tags, string Memo,
-    IReadOnlyList<MdSubtask> Subtasks, IReadOnlyList<string> Attachments, bool Flag, bool Today);
+    IReadOnlyList<MdSubtask> Subtasks, IReadOnlyList<string> Attachments, bool Flag, bool Today, DateTime? Start = null);
 
 public sealed record MdSection(string Name, IReadOnlyList<MdTask> Tasks);
 
@@ -26,7 +26,7 @@ public sealed record MarkdownOptions(bool IncludeDone = true, bool IncludeMemo =
 /// グループ / セクションを Markdown のチェックリストにする(M11。D-024。純粋関数)。
 /// グループ → <c># 名前</c>、セクション → <c>## 名前</c>、タスク → <c>- [ ]</c> / <c>- [x]</c>。
 /// サブタスクは入れ子のチェックリスト、メモはインデントした引用、添付はファイル名だけ(入れ子の項目)。
-/// 期限は 📅、タグは <c>#</c>、フラグは ⚑、今日のタスクは ☀。出力は人が読む・貼る用で、取り込み(往復)はしない。
+/// 期限は 📅(開始日があれば「開始 〜 期限」)、タグは <c>#</c>、フラグは ⚑、今日のタスクは ☀。出力は人が読む・貼る用で、取り込み(往復)はしない。
 /// </summary>
 public static class MarkdownExporter
 {
@@ -55,8 +55,15 @@ public static class MarkdownExporter
         sb.Append(Inline(t.Title));
         if (o.IncludeDueAndTags)
         {
+            var start = t.Start?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             if (t.Due is { } d)
-                sb.Append(" 📅 ").Append(d.ToString(t.DueHasTime ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd", CultureInfo.InvariantCulture));
+            {
+                sb.Append(" 📅 ");
+                if (start != null) sb.Append(start).Append(" 〜 ");
+                sb.Append(d.ToString(t.DueHasTime ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd", CultureInfo.InvariantCulture));
+            }
+            else if (start != null)
+                sb.Append(" 📅 ").Append(start).Append(" 〜");
             foreach (var tag in t.Tags.Where(x => !string.IsNullOrWhiteSpace(x)))
                 sb.Append(" #").Append(Inline(string.Concat(tag.Trim().Select(c => char.IsWhiteSpace(c) ? '-' : c))));
         }

@@ -35,7 +35,8 @@ public partial class TodoService
             t.DueDate, t.DueHasTime, t.NotifyAt is { } n ? NotifyRules.ToLocal(n) : null,
             t.Tags.Select(x => x.Name).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToList(),
             t.Flag, t.TodayOn != null, t.Description,
-            t.Subtasks.OrderBy(s => s.SortOrder).Select(s => s.Title).ToList())).ToList();
+            t.Subtasks.OrderBy(s => s.SortOrder).Select(s => s.Title).ToList(),
+            t.StartDate)).ToList();
     }
 
     /// <summary>Markdown 出力用に、グループ(sectionId を指定するとそのセクションだけ)を返す。</summary>
@@ -53,7 +54,7 @@ public partial class TodoService
                 t.Description,
                 t.Subtasks.OrderBy(x => x.SortOrder).Select(x => new MdSubtask(x.Title, x.IsDone)).ToList(),
                 t.Attachments.OrderBy(a => a.CreatedAt).Select(a => a.FileName).ToList(),
-                t.Flag, t.TodayOn != null)).ToList())).ToList();
+                t.Flag, t.TodayOn != null, t.StartDate)).ToList())).ToList();
         return new MdGroup(group.Name, group.IsSystem, result);
     }
 
@@ -117,7 +118,7 @@ public partial class TodoService
                 SectionId = section.Id, StatusId = status.Id, Title = RequireName(t.Title), Description = t.Memo ?? "",
                 SortOrder = so, KanbanOrder = ko, CreatedAt = now, UpdatedAt = now,
                 CompletedAt = status.Kind == StatusKind.Done ? now : null,
-                Flag = t.Flag, DueDate = t.Due, DueHasTime = t.Due != null && t.DueHasTime,
+                Flag = t.Flag, DueDate = t.Due, DueHasTime = t.Due != null && t.DueHasTime, StartDate = t.Start?.Date,
                 NotifyAt = t.Notify is { } n ? NotifyRules.ToUtc(n) : null,
                 TodayOn = t.Today ? TodayRules.SetValue(_localNow()) : null,
             };

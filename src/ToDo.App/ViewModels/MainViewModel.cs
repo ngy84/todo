@@ -919,14 +919,25 @@ public partial class MainViewModel : ObservableObject
         await RefreshTaskAsync(taskId);
     }
 
-    /// <summary>期限を設定する(date が null で解除)。time が null なら日付のみ。</summary>
-    public async Task SetDueAsync(DateTime? date, TimeSpan? time)
+    /// <summary>期限を設定する(date が null で解除)。time が null なら日付のみ。開始日を期限の日に揃えたかどうかを返す(D-033)。</summary>
+    public async Task<DateAdjustment> SetDueAsync(DateTime? date, TimeSpan? time)
     {
-        if (CurrentTask == null) return;
+        if (CurrentTask == null) return DateAdjustment.None;
         var id = CurrentTask.Id;
         DateTime? due = date is { } d ? d.Date + (time ?? TimeSpan.Zero) : null;
-        await _svc.SetDueAsync(id, due, hasTime: time != null && due != null);
+        var adjusted = await _svc.SetDueAsync(id, due, hasTime: time != null && due != null);
         await RefreshTaskAsync(id);
+        return adjusted;
+    }
+
+    /// <summary>開始日を設定する(date が null で解除)。期限を開始日の日に揃えたかどうかを返す(D-033)。</summary>
+    public async Task<DateAdjustment> SetStartAsync(DateTime? date)
+    {
+        if (CurrentTask == null) return DateAdjustment.None;
+        var id = CurrentTask.Id;
+        var adjusted = await _svc.SetStartAsync(id, date?.Date);
+        await RefreshTaskAsync(id);
+        return adjusted;
     }
 
     public async Task AddTagAsync(string name)

@@ -6,7 +6,8 @@ namespace ToDo.Core;
 public sealed record CsvTask(
     string Title, string Section, string Status,
     DateTime? Due, bool DueHasTime, DateTime? Notify,
-    IReadOnlyList<string> Tags, bool Flag, bool Today, string Memo, IReadOnlyList<string> Subtasks);
+    IReadOnlyList<string> Tags, bool Flag, bool Today, string Memo, IReadOnlyList<string> Subtasks,
+    DateTime? Start = null);
 
 public sealed record CsvImportRow(int Line, CsvTask Task);
 public sealed record CsvImportError(int Line, string Message);
@@ -20,7 +21,7 @@ public sealed record CsvImportPreview(
 
 /// <summary>
 /// タスクの CSV の書式(M10-4。D-024)。1 行目は見出しで、列は見出し名で対応づける(並びは自由、未知の列は無視)。
-/// 列: タイトル(必須)/ セクション / ステータス / 期限 / 通知 / タグ(<c>;</c> 区切り)/ フラグ / 今日のタスク / メモ / サブタスク(<c>|</c> 区切り)。
+/// 列: タイトル(必須)/ セクション / ステータス / 開始日 / 期限 / 通知 / タグ(<c>;</c> 区切り)/ フラグ / 今日のタスク / メモ / サブタスク(<c>|</c> 区切り)。
 /// 日付は <c>yyyy-MM-dd</c> / <c>yyyy/M/d</c>(時刻つきも)。純粋関数。
 /// </summary>
 public static class TaskCsv
@@ -28,13 +29,14 @@ public static class TaskCsv
     public const int MaxRows = 1000;
 
     public static readonly string[] Header =
-        { "タイトル", "セクション", "ステータス", "期限", "通知", "タグ", "フラグ", "今日のタスク", "メモ", "サブタスク" };
+        { "タイトル", "セクション", "ステータス", "開始日", "期限", "通知", "タグ", "フラグ", "今日のタスク", "メモ", "サブタスク" };
 
     private static readonly Dictionary<string, string> Aliases = new(StringComparer.OrdinalIgnoreCase)
     {
         ["タイトル"] = "タイトル", ["title"] = "タイトル", ["名前"] = "タイトル",
         ["セクション"] = "セクション", ["section"] = "セクション",
         ["ステータス"] = "ステータス", ["status"] = "ステータス", ["状態"] = "ステータス",
+        ["開始日"] = "開始日", ["start"] = "開始日", ["開始"] = "開始日",
         ["期限"] = "期限", ["due"] = "期限", ["期日"] = "期限",
         ["通知"] = "通知", ["notify"] = "通知", ["通知日時"] = "通知",
         ["タグ"] = "タグ", ["tags"] = "タグ", ["tag"] = "タグ",
@@ -63,8 +65,8 @@ public static class TaskCsv
         var rows = new List<IEnumerable<string?>>
         {
             Header,
-            new[] { "レポートを書く", "仕事", "進行中", "2026-12-01 17:00", "2026-12-01 09:00", "重要;報告", "1", "1", "第 1 章まで", "構成を決める|下書き|見直し" },
-            new[] { "牛乳を買う", "", "", "", "", "", "", "", "", "" },
+            new[] { "レポートを書く", "仕事", "進行中", "2026-11-25", "2026-12-01 17:00", "2026-12-01 09:00", "重要;報告", "1", "1", "第 1 章まで", "構成を決める|下書き|見直し" },
+            new[] { "牛乳を買う", "", "", "", "", "", "", "", "", "", "" },
         };
         return Csv.Write(rows);
     }
@@ -77,7 +79,7 @@ public static class TaskCsv
             rows.Add(new[]
             {
                 Guard(t.Title), Guard(t.Section), Guard(t.Status),
-                FormatDate(t.Due, t.DueHasTime), FormatDate(t.Notify, true),
+                FormatDate(t.Start, false), FormatDate(t.Due, t.DueHasTime), FormatDate(t.Notify, true),
                 string.Join(";", t.Tags.Select(Guard)), t.Flag ? "1" : "", t.Today ? "1" : "",
                 Guard(t.Memo), string.Join("|", t.Subtasks.Select(Guard)),
             });
@@ -130,6 +132,18 @@ public static class TaskCsv
             var title = Unguard(Cell(r, "タイトル"));
             if (title.Length == 0) { errors.Add(new CsvImportError(r.Line, "タイトルが空です。")); continue; }
 
+            DateTime? start = null;
+            var startText = Cell(r, "開始日");
+            if (startText.Length > 0)
+            {
+                if (!TryParseDate(startText, out var sd, out _))
+                {
+                    errors.Add(new CsvImportError(r.Line, $"開始日「{startText}」の日付を読み取れません(例: 2026-12-01 または 2026/12/1)。"));
+                    continue;
+                }
+                start = sd.Date;     // 開始日は日付だけ(時刻つきで書かれていても日付だけを使う)
+            }
+
             DateTime? due = null;
             var dueHasTime = false;
             var dueText = Cell(r, "期限");
@@ -141,6 +155,12 @@ public static class TaskCsv
                     continue;
                 }
                 due = d;
+            }
+
+            if (start is { } s0 && due is { } d0 && s0 > d0.Date)
+            {
+                errors.Add(new CsvImportError(r.Line, $"開始日「{startText}」が期限「{dueText}」より後です(開始日は期限以前にしてください)。"));
+                continue;
             }
 
             DateTime? notify = null;
@@ -164,7 +184,7 @@ public static class TaskCsv
 
             rows.Add(new CsvImportRow(r.Line, new CsvTask(
                 title, Unguard(Cell(r, "セクション")), Unguard(Cell(r, "ステータス")), due, dueHasTime, notify,
-                tags, Truthy.Contains(Cell(r, "フラグ")), Truthy.Contains(Cell(r, "今日のタスク")), memo, subs)));
+                tags, Truthy.Contains(Cell(r, "フラグ")), Truthy.Contains(Cell(r, "今日のタスク")), memo, subs, start)));
         }
 
         return new CsvImportPreview(rows, errors, omitted, rows.Count == 0 && errors.Count == 0 ? "取り込めるタスクの行がありません。" : null);

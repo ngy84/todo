@@ -18,8 +18,11 @@ public partial class TodoService
         await db.SaveChangesAsync();
     }
 
-    /// <summary>期限を設定する(null で解除)。時刻なしの場合は日付部分のみを保持する。</summary>
-    public async Task SetDueAsync(Guid taskId, DateTime? due, bool hasTime)
+    /// <summary>
+    /// 期限を設定する(null で解除)。時刻なしの場合は日付部分のみを保持する。
+    /// 開始日より前の期限にしたときは、開始日を期限の日へ揃える(開始日 ≦ 期限。D-033)。揃えたかどうかを返す。
+    /// </summary>
+    public async Task<DateAdjustment> SetDueAsync(Guid taskId, DateTime? due, bool hasTime)
     {
         await using var db = await _factory.CreateDbContextAsync();
         var t = await db.Tasks.Include(x => x.Recurrence).FirstOrDefaultAsync(x => x.Id == taskId) ?? throw NotFound("タスク");
@@ -35,8 +38,33 @@ public partial class TodoService
             t.DueDate = null;
             t.DueHasTime = false;
         }
+        // 期限を編集した側として、開始日 ≦ 期限にそろえる(期限を消したときは何もしない)
+        var adjusted = DateAdjustment.None;
+        if (t.DueDate != null)
+        {
+            var n = TaskDateRules.Normalize(t.StartDate, t.DueDate, DateEdited.Due);
+            t.StartDate = n.Start;
+            adjusted = n.Adjusted;
+        }
         t.UpdatedAt = _now();
         await db.SaveChangesAsync();
+        return adjusted;
+    }
+
+    /// <summary>
+    /// 開始日を設定する(null で解除。日付だけを保持する)。期限より後の開始日にしたときは、期限を開始日の日へ揃える
+    /// (期限の時刻は保つ。開始日 ≦ 期限。D-033)。揃えたかどうかを返す。
+    /// </summary>
+    public async Task<DateAdjustment> SetStartAsync(Guid taskId, DateTime? start)
+    {
+        await using var db = await _factory.CreateDbContextAsync();
+        var t = await db.Tasks.FindAsync(taskId) ?? throw NotFound("タスク");
+        var n = TaskDateRules.Normalize(start, t.DueDate, DateEdited.Start);
+        t.StartDate = n.Start is { } s ? DateTime.SpecifyKind(s, DateTimeKind.Unspecified) : null;
+        if (n.Adjusted == DateAdjustment.DueAlignedToStart) t.DueDate = DateTime.SpecifyKind(n.Due!.Value, DateTimeKind.Unspecified);
+        t.UpdatedAt = _now();
+        await db.SaveChangesAsync();
+        return n.Adjusted;
     }
 
     // ───────── タグ ─────────
@@ -183,8 +211,10 @@ public partial class TodoService
         switch (f.View)
         {
             case SmartView.Today:
-                // 期限が今日 ∪ 今日のタスク(TodayRules.IsInToday と同じ。完了済みの今日のタスクは、今日完了したものだけ)
-                q = q.Where(t => (t.DueDate != null && t.DueDate >= today && t.DueDate < tomorrow)
+                // 期限が今日 ∪ 今日のタスク(TodayRules.IsInToday と同じ。完了済みの今日のタスクは、今日完了したものだけ)。
+                // ただし開始日が今日より後のタスクは除く(D-033)
+                q = q.Where(t => t.StartDate == null || t.StartDate < tomorrow)
+                    .Where(t => (t.DueDate != null && t.DueDate >= today && t.DueDate < tomorrow)
                     || (t.TodayOn != null && (t.Status!.Kind != StatusKind.Done || (t.CompletedAt != null && t.CompletedAt >= todayStartUtc))));
                 break;
             case SmartView.Overdue:

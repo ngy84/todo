@@ -71,6 +71,7 @@ public sealed partial class MainWindow
     internal void ApplyWeekStart()
     {
         DuePicker.FirstDayOfWeek = UiSettings.WeekStartForPicker;
+        StartPicker.FirstDayOfWeek = UiSettings.WeekStartForPicker;
         NotifyDatePicker.FirstDayOfWeek = UiSettings.WeekStartForPicker;
     }
 

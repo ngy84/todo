@@ -89,6 +89,8 @@ public partial class TodoService
             // 時刻つきの期限は時刻を引き継ぐ
             DueDate = t.DueHasTime ? nextDate + due.TimeOfDay : nextDate,
             DueHasTime = t.DueHasTime,
+            // 開始日は、期限がずれた日数と同じだけずらす(D-033)
+            StartDate = TaskDateRules.ShiftStart(t.StartDate, due, nextDate),
             SortOrder = await NextOrder(db.Tasks.Where(x => x.SectionId == t.SectionId).Select(x => (int?)x.SortOrder)),
             KanbanOrder = await NextKanbanOrder(db, initial.Id),
             CreatedAt = now,

@@ -207,6 +207,9 @@ public sealed partial class MainWindow : Window
             }
             DueTimeCheck.IsEnabled = DuePicker.Date != null;
             DueTimePicker.Visibility = DueTimeCheck.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+
+            StartPicker.Date = t.StartDate is { } start ? new DateTimeOffset(start.Date, TimeZoneInfo.Local.GetUtcOffset(start.Date)) : null;
+            if (_noticeTaskId != t.Id) SetDateNotice(DateAdjustment.None);      // 別のタスクに移ったら、日付の調整の通知は消す
         }
         finally { _loadingDetail = false; }
     }
@@ -559,14 +562,46 @@ public sealed partial class MainWindow : Window
         if (VM.SelectedTask is { } t) await Safe(() => VM.ToggleTodayAsync(t));
     }
 
+    private Guid? _noticeTaskId;
+
+    /// <summary>開始日と期限をそろえたとき、詳細ペインに短く知らせる(確認は出さない。D-033)。None なら消す。</summary>
+    private void SetDateNotice(DateAdjustment adjusted)
+    {
+        var text = TaskDateRules.Notice(adjusted);
+        DateNoticeText.Text = text;
+        DateNoticeText.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _noticeTaskId = text.Length > 0 ? VM.CurrentTask?.Id : null;
+    }
+
     /// <summary>期限ピッカーの現在値を反映する(日付が未設定なら解除)。時刻は「時刻を指定」時のみ。</summary>
     private async Task ApplyDueAsync()
     {
         if (_loadingDetail || VM.CurrentTask == null) return;
         DateTime? date = DuePicker.Date is { } d ? d.Date : null;
         TimeSpan? time = DueTimeCheck.IsChecked == true && date != null ? DueTimePicker.Time : null;
-        if (!await Safe(() => VM.SetDueAsync(date, time)))
+        var adjusted = DateAdjustment.None;
+        if (!await Safe(async () => adjusted = await VM.SetDueAsync(date, time)))
             await VM.LoadDetailAsync(VM.CurrentTask.Id);   // 拒否された変更を画面から取り消す
+        SetDateNotice(adjusted);
+    }
+
+    private async void StartPicker_DateChanged(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
+    {
+        if (_loadingDetail || VM.CurrentTask == null) return;
+        DateTime? date = args.NewDate is { } d ? d.Date : null;
+        var adjusted = DateAdjustment.None;
+        if (!await Safe(async () => adjusted = await VM.SetStartAsync(date)))
+            await VM.LoadDetailAsync(VM.CurrentTask.Id);
+        SetDateNotice(adjusted);
+    }
+
+    private async void StartClear_Click(object sender, RoutedEventArgs e)
+    {
+        if (VM.CurrentTask == null) return;
+        var adjusted = DateAdjustment.None;
+        if (!await Safe(async () => adjusted = await VM.SetStartAsync(null)))
+            await VM.LoadDetailAsync(VM.CurrentTask.Id);
+        SetDateNotice(adjusted);
     }
 
     private async void DuePicker_DateChanged(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)

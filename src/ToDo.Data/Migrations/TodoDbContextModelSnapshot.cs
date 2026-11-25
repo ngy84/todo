@@ -318,6 +318,9 @@ namespace ToDo.Data.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("StartDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("StatusId")
                         .HasColumnType("TEXT");
 

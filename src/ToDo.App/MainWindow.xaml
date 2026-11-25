@@ -489,6 +489,22 @@
                               Click="TodayToggle_Click" AutomationProperties.Name="今日のタスクにする"
                               ToolTipService.ToolTip="期限とは別に「今日」へ入れます。完了するか外すまで、翌日以降も「今日」に残ります(持ち越し)" />
 
+                <!-- 開始日(M14 G1。D-033)。日付だけ。期限より後にすると期限を揃える(下の注記で知らせる) -->
+                <StackPanel Spacing="6">
+                    <TextBlock Text="開始日" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CalendarDatePicker x:Name="StartPicker" PlaceholderText="開始日なし" HorizontalAlignment="Stretch"
+                                            DateChanged="StartPicker_DateChanged" AutomationProperties.Name="開始日の日付" />
+                        <Button Grid.Column="1" Content="解除" Click="StartClear_Click" AutomationProperties.Name="開始日を解除" />
+                    </Grid>
+                    <TextBlock x:Name="DateNoticeText" Visibility="Collapsed" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.Name="日付の調整の通知" />
+                </StackPanel>
+
                 <StackPanel Spacing="6">
                     <TextBlock Text="期限" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <Grid ColumnSpacing="8">

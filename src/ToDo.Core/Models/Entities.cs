@@ -67,6 +67,12 @@ public class TaskItem
     public DateTime? DueDate { get; set; }
     public bool DueHasTime { get; set; }
 
+    /// <summary>
+    /// 開始日(ローカルの日付のみ。時刻なし)。null = 未設定。開始日 ≦ 期限の日付を保つ(<c>TaskDateRules</c>。D-033)。
+    /// 開始日が今日より後のタスクは「今日」ビューに含めない。
+    /// </summary>
+    public DateTime? StartDate { get; set; }
+
     /// <summary>かんばんの同一列内での並び順(列=ステータスごとに 0.. で採番)。</summary>
     public int KanbanOrder { get; set; }
 

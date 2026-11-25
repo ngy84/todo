@@ -59,6 +59,7 @@ public partial class App : Application
         // テーマ(M12): アクセント色はコントロールが作られる前に設定する。背景・モードはウィンドウの生成後に適用する
         var theme = vm.LoadThemeAsync().GetAwaiter().GetResult();
         ThemeManager.ApplyAccent(theme.Preset);
+        ThemeManager.ApplyDensity(vm.LoadDensityAsync().GetAwaiter().GetResult());   // 画面の密度(D-034)
 
         UiSettings.WeekStart = vm.LoadWeekStartAsync().GetAwaiter().GetResult();   // 週の開始曜日(M16-1)
         UiSettings.HeatmapMonths = vm.LoadHeatmapMonthsAsync().GetAwaiter().GetResult();   // ヒートマップの表示期間(M16-3)

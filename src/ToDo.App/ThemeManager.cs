@@ -32,6 +32,17 @@ internal static class ThemeManager
         res["SystemAccentColorLight3"] = Parse(ThemeRules.Shades(dark).Light3);
     }
 
+    /// <summary>
+    /// コンパクトのとき、WinUI の密度リソース(コントロールの高さ・余白を詰める)を、標準のリソースの後ろへ追加する。
+    /// コントロールが作られる前に呼ぶ必要があるため、起動時にだけ呼ぶ(D-034)。
+    /// </summary>
+    public static void ApplyDensity(UiDensity density)
+    {
+        if (density != UiDensity.Compact) return;
+        Application.Current.Resources.MergedDictionaries.Add(
+            new ResourceDictionary { Source = new Uri("ms-appx:///Microsoft.UI.Xaml/DensityStyles/Compact.xaml") });
+    }
+
     private static Color Parse(string hex)
     {
         var (r, g, b) = ContrastRules.Parse(hex);

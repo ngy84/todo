@@ -757,6 +757,17 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex) { AppLog.Error("WeekStart.Save", ex); }   // 保存に失敗しても表示は変えたまま続ける
     }
 
+    // ───────── 画面の密度(D-034) ─────────
+
+    public async Task<UiDensity> LoadDensityAsync() =>
+        DensityRules.Parse(await _svc.GetSettingAsync(SettingKeys.UiDensity, ""));
+
+    public async Task SaveDensityAsync(UiDensity density)
+    {
+        try { await _svc.SetSettingAsync(SettingKeys.UiDensity, DensityRules.Serialize(density)); }
+        catch (Exception ex) { AppLog.Error("Density.Save", ex); }
+    }
+
     // ───────── ヒートマップの表示期間(M16。D-031) ─────────
 
     public async Task<int> LoadHeatmapMonthsAsync() =>

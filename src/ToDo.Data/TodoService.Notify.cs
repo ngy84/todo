@@ -124,4 +124,7 @@ public static class SettingKeys
 
     /// <summary>ヒートマップの表示期間(月。1 / 2 / 3 / 6 / 12)。既定は 3(D-031)。</summary>
     public const string HeatmapMonths = "heatmap_months";
+
+    /// <summary>画面の密度(standard / compact)。既定は standard。反映は次回の起動から(D-034)。</summary>
+    public const string UiDensity = "ui_density";
 }

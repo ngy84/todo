@@ -75,6 +75,25 @@ public static class SettingsDialog
         modeCombo.SelectionChanged += (_, _) => ThemeChanged();
         presetCombo.SelectionChanged += (_, _) => ThemeChanged();
 
+        // 画面の密度(D-034): 選ぶと保存する。コントロールの大きさは起動時に決まるため、反映は次回の起動から
+        var densityNow = main == null ? DensityRules.Default : await main.VM.LoadDensityAsync();
+        var densityCombo = new ComboBox
+        {
+            Header = "画面の密度", MinWidth = 260,
+            ItemsSource = DensityRules.Choices.Select(DensityRules.Label).ToList(),
+            SelectedIndex = DensityRules.Choices.ToList().IndexOf(densityNow),
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(densityCombo, "画面の密度");
+        var densityHelp = Caption("コンパクトにすると、ボタンや入力欄などの高さと余白が小さくなり、一度に多く表示できます。変更は、次回の起動から反映されます。");
+        densityCombo.SelectionChanged += async (_, _) =>
+        {
+            if (main == null || densityCombo.SelectedIndex < 0) return;
+            var density = DensityRules.Choices[densityCombo.SelectedIndex];
+            if (density == densityNow) return;
+            densityNow = density;
+            await main.VM.SaveDensityAsync(density);
+        };
+
         // 週の開始曜日(M16-1。D-031): 選ぶとすぐに反映し、設定へ保存する
         var weekStartCombo = new ComboBox
         {
@@ -145,6 +164,9 @@ public static class SettingsDialog
         content.Children.Add(modeCombo);
         content.Children.Add(presetCombo);
         content.Children.Add(themeHelp);
+        content.Children.Add(Separator());
+        content.Children.Add(densityCombo);
+        content.Children.Add(densityHelp);
         content.Children.Add(Separator());
         content.Children.Add(weekStartCombo);
         content.Children.Add(weekStartHelp);

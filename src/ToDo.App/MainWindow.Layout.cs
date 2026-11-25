@@ -46,6 +46,7 @@ public sealed partial class MainWindow
         var width = Root.ActualWidth;
         _mode = width > 0 ? PaneLayoutRules.ModeFor(width) : LayoutMode.Wide;   // まだ幅が決まっていない(起動直後)ときは広いとして扱う
 
+        VM.SetLayoutMode(_mode);                               // 一覧の行の段の分け方・見出しのグループ名(幅に応じて)
         var hasTask = VM.CurrentTask != null || VM.IsBulk;     // 複数選択中は一括操作を詳細ペインに出す
         UpdateBulkPanel();
         if (_mode == LayoutMode.Wide) _navOverlayOpen = false;                       // 広いときはオーバーレイを使わない

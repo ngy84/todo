@@ -91,14 +91,26 @@ public partial class TaskVM : ObservableObject
 
     private readonly bool _showLocation;
     private readonly bool _sectionOnly;
+    private LayoutMode _layout;
+    private string _todayMark = "";
 
     /// <param name="sectionOnly">所属の表示をセクション名だけにする(かんばんはグループが共通のため)。</param>
-    public TaskVM(TaskItem t, bool showLocation = false, bool sectionOnly = false)
+    /// <param name="layout">ウィンドウ幅のレイアウト。一覧の行の段の分け方と、狭いときのセクション名だけの表示を決める。</param>
+    public TaskVM(TaskItem t, bool showLocation = false, bool sectionOnly = false, LayoutMode layout = LayoutMode.Wide)
     {
         Id = t.Id;
         _showLocation = showLocation;
         _sectionOnly = sectionOnly;
+        _layout = layout;
         Update(t);
+    }
+
+    /// <summary>ウィンドウ幅のレイアウトが変わったとき、行の段を組み直す。</summary>
+    public void ApplyLayout(LayoutMode layout)
+    {
+        if (_layout == layout) return;
+        _layout = layout;
+        RebuildLines();
     }
 
     public Guid Id { get; }
@@ -158,20 +170,13 @@ public partial class TaskVM : ObservableObject
     [ObservableProperty] private string _subText = "";
     [ObservableProperty] private bool _hasSubText;
 
-    // 一覧の行の 2 行目(セクション → 期限 → ステータス → タグ・通知・添付。TaskSubLineRules)。各要素に区切りを含む
-    [ObservableProperty] private string _lineLocation = "";
-    [ObservableProperty] private string _lineToday = "";
-    [ObservableProperty] private string _lineDue = "";
-    [ObservableProperty] private string _lineOverdue = "";
-    [ObservableProperty] private string _lineStatusLead = "";
-    [ObservableProperty] private string _lineStatusDot = "";
-    [ObservableProperty] private string _lineStatus = "";
+    // 一覧の行のタイトルの下(最大 3 段。幅に応じて分ける。TaskSubLineRules.ComposeTiers)。各要素に区切りを含む
+    [ObservableProperty] private SubLineView _line1 = SubLineView.Empty;
+    [ObservableProperty] private SubLineView _line2 = SubLineView.Empty;
+    [ObservableProperty] private SubLineView _line3 = SubLineView.Empty;
 
     /// <summary>ステータスの色丸の色(ステータスに設定した色)。</summary>
     [ObservableProperty] private Microsoft.UI.Xaml.Media.Brush? _statusBrush;
-    [ObservableProperty] private string _lineRest = "";
-    [ObservableProperty] private string _lineFull = "";
-    [ObservableProperty] private bool _hasLine;
 
     public void Update(TaskItem t)
     {
@@ -194,7 +199,7 @@ public partial class TaskVM : ObservableObject
         var localNow = DateTime.Now;
         IsToday = TodayRules.IsMarked(t.TodayOn);
         IsCarriedOver = TodayRules.IsCarriedOver(t.DueDate, t.TodayOn, IsDone, localNow);
-        var todayMark = !IsToday || IsDone ? "" : IsCarriedOver ? "☀ 持ち越し" : "☀ 今日";
+        _todayMark = !IsToday || IsDone ? "" : IsCarriedOver ? "☀ 持ち越し" : "☀ 今日";
         FlagOpacity = t.Flag ? 1.0 : 0.35;
 
         // 繰り返しタスクは期限の前に「↻」を付ける(詳細は詳細ペインに表示)
@@ -217,22 +222,25 @@ public partial class TaskVM : ObservableObject
         SubText = string.Join("   ", new[] { _showLocation ? (_sectionOnly ? SectionName : Location) : "", TagsText, NotifyText, AttachText }.Where(s => s.Length > 0));
         HasSubText = SubText.Length > 0;
 
-        // 一覧の行の 2 行目。期限・ステータスは右の列に出さず、ここ(セクションとタグの間)に出す。狭い幅でタイトルに重ならない
-        var line = TaskSubLineRules.Compose(
-            _showLocation ? (_sectionOnly ? SectionName : Location) : "",
-            ShowDue || ShowOverdue ? "📅 " + DueText : "", ShowOverdue,   // 期限にはカレンダーのアイコン(通知の 🔔 と同じ要領)
-            StatusName, Progress, TagsText, NotifyText, AttachText, todayMark);
-        LineLocation = line.Location;
-        LineToday = line.Today;
-        LineDue = line.Due;
-        LineOverdue = line.Overdue;
-        LineStatusLead = line.StatusLead;
-        LineStatus = line.Status;
-        LineStatusDot = line.Status.Length > 0 ? "● " : "";   // ステータスの色丸
         StatusBrush = UiColors.Brush(t.Status?.Color);
-        LineRest = line.Rest;
-        LineFull = line.Full;
-        HasLine = !line.IsEmpty;
+        RebuildLines();
+    }
+
+    /// <summary>
+    /// 一覧の行のタイトルの下を組み立てる。期限・ステータスは右の列に出さず、タイトルの下に出す(狭い幅でタイトルに重ならない)。
+    /// 狭いときは、グループ名を出さずセクション名だけにする。
+    /// </summary>
+    private void RebuildLines()
+    {
+        var location = !_showLocation ? ""
+            : _sectionOnly || _layout == LayoutMode.Narrow ? SectionName : Location;
+        var tiers = TaskSubLineRules.ComposeTiers(
+            _layout, location,
+            ShowDue || ShowOverdue ? "📅 " + DueText : "", ShowOverdue,   // 期限にはカレンダーのアイコン(通知の 🔔 と同じ要領)
+            StatusName, Progress, TagsText, NotifyText, AttachText, _todayMark);
+        Line1 = new SubLineView(tiers[0]);
+        Line2 = new SubLineView(tiers[1]);
+        Line3 = new SubLineView(tiers[2]);
     }
 
     private void UpdateCardThumbnail(TaskItem t)
@@ -259,6 +267,31 @@ public partial class TaskVM : ObservableObject
         var date = d.Year == DateTime.Now.Year ? d.ToString("M/d(ddd)", Ja) : d.ToString("yyyy/M/d(ddd)", Ja);
         return hasTime ? $"{date} {d:HH:mm}" : date;
     }
+}
+
+/// <summary>一覧の行の 1 段分(<see cref="TaskSubLine"/> に、ステータスの色丸と表示の有無を足したもの)。</summary>
+public sealed class SubLineView
+{
+    public static readonly SubLineView Empty = new(new TaskSubLine("", "", "", "", "", "", "", ""));
+
+    public SubLineView(TaskSubLine line)
+    {
+        Location = line.Location; Today = line.Today; Due = line.Due; Overdue = line.Overdue;
+        StatusLead = line.StatusLead; Status = line.Status; Rest = line.Rest; Full = line.Full;
+        StatusDot = line.Status.Length > 0 ? "● " : "";   // ステータスの色丸
+        Visible = line.IsEmpty ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
+    }
+
+    public string Location { get; }
+    public string Today { get; }
+    public string Due { get; }
+    public string Overdue { get; }
+    public string StatusLead { get; }
+    public string StatusDot { get; }
+    public string Status { get; }
+    public string Rest { get; }
+    public string Full { get; }
+    public Microsoft.UI.Xaml.Visibility Visible { get; }
 }
 
 /// <summary>詳細ペインの添付 1 件(画像はサムネイル、それ以外はアイコン)。</summary>

@@ -123,3 +123,47 @@ public class TaskSubLineRulesTests
         Assert.Equal(l.Full, Joined(l));
     }
 }
+
+public class TaskSubLineTiersTests
+{
+    private static IReadOnlyList<TaskSubLine> Tiers(LayoutMode m) =>
+        TaskSubLineRules.ComposeTiers(m, "セクション", "📅 11/20", false, "進行中", "", "#a", "🔔 11/19 18:00", "📎 2", "☀ 今日");
+
+    [Fact] public void Wide_IsOneTier_SameAsCompose()
+    {
+        var t = Tiers(LayoutMode.Wide);
+        var one = TaskSubLineRules.Compose("セクション", "📅 11/20", false, "進行中", "", "#a", "🔔 11/19 18:00", "📎 2", "☀ 今日");
+        Assert.Equal(one, t[0]);
+        Assert.True(t[1].IsEmpty && t[2].IsEmpty);
+    }
+
+    [Fact] public void Medium_TagsAndNotifyGoToSecondTier()
+    {
+        var t = Tiers(LayoutMode.Medium);
+        Assert.Equal("セクション   ☀ 今日   📅 11/20   進行中", t[0].Full);
+        Assert.Equal("#a   🔔 11/19 18:00   📎 2", t[1].Full);
+        Assert.Equal("#a   🔔 11/19 18:00   📎 2", t[1].Rest);   // 先頭の要素には区切りを付けない
+        Assert.True(t[2].IsEmpty);
+    }
+
+    [Fact] public void Narrow_SectionThenDueStatusThenTags()
+    {
+        var t = Tiers(LayoutMode.Narrow);
+        Assert.Equal("セクション", t[0].Full);
+        Assert.Equal("☀ 今日   📅 11/20   進行中", t[1].Full);
+        Assert.Equal("#a   🔔 11/19 18:00   📎 2", t[2].Full);
+    }
+
+    [Fact] public void EmptyTiers_AreEmpty()
+    {
+        var t = TaskSubLineRules.ComposeTiers(LayoutMode.Narrow, "", "", false, "", "", "", "", "");
+        Assert.All(t, x => Assert.True(x.IsEmpty));
+    }
+
+    [Fact] public void Overdue_StaysHighlightedInItsTier()
+    {
+        var t = TaskSubLineRules.ComposeTiers(LayoutMode.Narrow, "S", "📅 11/01", true, "未着手", "", "", "", "");
+        Assert.Equal("📅 11/01", t[1].Overdue);
+        Assert.Equal("", t[1].Due);
+    }
+}

@@ -235,6 +235,20 @@ public partial class MainViewModel : ObservableObject
         return f;
     }
 
+    private LayoutMode _layout = LayoutMode.Wide;
+
+    /// <summary>
+    /// ウィンドウ幅のレイアウトを知らせる。狭いときは、見出しと一覧の行からグループ名を外してセクション名だけにし、
+    /// 行のタイトルの下の段の分け方も変える(広い: 1 段 / 中: 2 段 / 狭い: 3 段)。変わったときだけ組み直す。
+    /// </summary>
+    public void SetLayoutMode(LayoutMode layout)
+    {
+        if (_layout == layout) return;
+        _layout = layout;
+        foreach (var t in Tasks) t.ApplyLayout(layout);
+        HeaderText = BuildHeader();
+    }
+
     private string BuildHeader()
     {
         if (_activeDay is { } day) return DayFilterRules.Title(day.Kind, day.Date);
@@ -243,7 +257,7 @@ public partial class MainViewModel : ObservableObject
         if (CurrentSection is { } s)
         {
             var g = Nodes.FirstOrDefault(x => x.Id == s.GroupId);
-            return g == null ? s.Name : $"{g.Name} / {s.Name}";
+            return g == null || _layout == LayoutMode.Narrow ? s.Name : $"{g.Name} / {s.Name}";   // 狭いときはセクション名だけ
         }
         if (SelectedNode is { IsGroup: true } grp) return grp.Name;
         return HasFilter ? "検索結果" : HeaderEmpty;
@@ -271,7 +285,7 @@ public partial class MainViewModel : ObservableObject
         if (version != _reloadVersion) return;
 
         // 10,000 件でも変更通知を 1 回にまとめて入れ替える
-        Tasks.ReplaceAll(items.Select(t => new TaskVM(t, showLocation, sectionOnly: ShowKanban || IsGroupList)).ToList());
+        Tasks.ReplaceAll(items.Select(t => new TaskVM(t, showLocation, sectionOnly: ShowKanban || IsGroupList, layout: _layout)).ToList());
         KanbanStatuses.Clear();
         if (statuses != null) foreach (var s in statuses) KanbanStatuses.Add(s);
         ShowLocation = showLocation;

@@ -48,4 +48,39 @@ public static class TaskSubLineRules
             Rest: withSeparator[4],
             Full: full);
     }
+
+    /// <summary>段の数(タイトルの下。使わない段は空)。</summary>
+    public const int TierCount = 3;
+
+    /// <summary>
+    /// ウィンドウの幅(レイアウト)に応じて、タイトルの下を最大 3 段に分けて組み立てる。
+    /// 広い: 1 段(セクション・今日・期限・ステータス・タグ・通知・添付)。
+    /// 中: 1 段目に セクション・今日・期限・ステータス、2 段目に タグ・通知・添付。
+    /// 狭い: 1 段目に セクション、2 段目に 今日・期限・ステータス、3 段目に タグ・通知・添付。
+    /// 空の段は <see cref="TaskSubLine.IsEmpty"/> になる(表示しない)。
+    /// </summary>
+    public static IReadOnlyList<TaskSubLine> ComposeTiers(LayoutMode mode, string location, string due, bool overdue, string status, string progress,
+        string tags, string notify, string attach, string today = "")
+    {
+        var empty = Compose("", "", false, "", "", "", "", "");
+        switch (mode)
+        {
+            case LayoutMode.Narrow:
+                return new[]
+                {
+                    Compose(location, "", false, "", "", "", "", ""),
+                    Compose("", due, overdue, status, progress, "", "", "", today),
+                    Compose("", "", false, "", "", tags, notify, attach),
+                };
+            case LayoutMode.Medium:
+                return new[]
+                {
+                    Compose(location, due, overdue, status, progress, "", "", "", today),
+                    Compose("", "", false, "", "", tags, notify, attach),
+                    empty,
+                };
+            default:
+                return new[] { Compose(location, due, overdue, status, progress, tags, notify, attach, today), empty, empty };
+        }
+    }
 }

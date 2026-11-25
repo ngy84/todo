@@ -356,23 +356,40 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <TextBlock Text="{x:Bind Title, Mode=OneWay}"
                                            TextDecorations="{x:Bind TitleDecorations, Mode=OneWay}"
                                            Opacity="{x:Bind TitleOpacity, Mode=OneWay}"
                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                            ToolTipService.ToolTip="{x:Bind Title, Mode=OneWay}" />
-                                <!-- 2 行目: セクション → 期限 → ステータス → タグ・通知・添付(期限切れは赤)。
+                                <!-- タイトルの下(最大 3 段。幅に応じて分ける。広い: 1 段 / 中: セクション・期限・ステータス + タグ・通知 / 狭い: セクション + 期限・ステータス + タグ・通知)。
                                      右の列に置くと、狭い幅でタイトルに重なるため、タイトルの下にまとめる(D-023)。
                                      CaptionTextBlockStyle は既定で折り返す(TextWrapping=Wrap)ため、NoWrap を明示し、
                                      1 行で省略表示にする(全文はツールチップ) -->
                                 <TextBlock Grid.Row="1" Style="{StaticResource CaptionTextBlockStyle}"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                           Visibility="{x:Bind HasLine, Mode=OneWay}"
+                                           Visibility="{x:Bind Line1.Visible, Mode=OneWay}"
                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxLines="1"
-                                           ToolTipService.ToolTip="{x:Bind LineFull, Mode=OneWay}">
-                                    <Run Text="{x:Bind LineLocation, Mode=OneWay}" /><Run Text="{x:Bind LineToday, Mode=OneWay}" Foreground="{StaticResource TodayTextBrush}" /><Run Text="{x:Bind LineDue, Mode=OneWay}" /><Run Text="{x:Bind LineOverdue, Mode=OneWay}" Foreground="{StaticResource OverdueTextBrush}" FontWeight="SemiBold" /><Run Text="{x:Bind LineStatusLead, Mode=OneWay}" /><Run Text="{x:Bind LineStatusDot, Mode=OneWay}" Foreground="{x:Bind StatusBrush, Mode=OneWay}" /><Run Text="{x:Bind LineStatus, Mode=OneWay}" /><Run Text="{x:Bind LineRest, Mode=OneWay}" />
-                                </TextBlock>                            </Grid>
+                                           ToolTipService.ToolTip="{x:Bind Line1.Full, Mode=OneWay}">
+                                    <Run Text="{x:Bind Line1.Location, Mode=OneWay}" /><Run Text="{x:Bind Line1.Today, Mode=OneWay}" Foreground="{StaticResource TodayTextBrush}" /><Run Text="{x:Bind Line1.Due, Mode=OneWay}" /><Run Text="{x:Bind Line1.Overdue, Mode=OneWay}" Foreground="{StaticResource OverdueTextBrush}" FontWeight="SemiBold" /><Run Text="{x:Bind Line1.StatusLead, Mode=OneWay}" /><Run Text="{x:Bind Line1.StatusDot, Mode=OneWay}" Foreground="{x:Bind StatusBrush, Mode=OneWay}" /><Run Text="{x:Bind Line1.Status, Mode=OneWay}" /><Run Text="{x:Bind Line1.Rest, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Grid.Row="2" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           Visibility="{x:Bind Line2.Visible, Mode=OneWay}"
+                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxLines="1"
+                                           ToolTipService.ToolTip="{x:Bind Line2.Full, Mode=OneWay}">
+                                    <Run Text="{x:Bind Line2.Location, Mode=OneWay}" /><Run Text="{x:Bind Line2.Today, Mode=OneWay}" Foreground="{StaticResource TodayTextBrush}" /><Run Text="{x:Bind Line2.Due, Mode=OneWay}" /><Run Text="{x:Bind Line2.Overdue, Mode=OneWay}" Foreground="{StaticResource OverdueTextBrush}" FontWeight="SemiBold" /><Run Text="{x:Bind Line2.StatusLead, Mode=OneWay}" /><Run Text="{x:Bind Line2.StatusDot, Mode=OneWay}" Foreground="{x:Bind StatusBrush, Mode=OneWay}" /><Run Text="{x:Bind Line2.Status, Mode=OneWay}" /><Run Text="{x:Bind Line2.Rest, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Grid.Row="3" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           Visibility="{x:Bind Line3.Visible, Mode=OneWay}"
+                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxLines="1"
+                                           ToolTipService.ToolTip="{x:Bind Line3.Full, Mode=OneWay}">
+                                    <Run Text="{x:Bind Line3.Location, Mode=OneWay}" /><Run Text="{x:Bind Line3.Today, Mode=OneWay}" Foreground="{StaticResource TodayTextBrush}" /><Run Text="{x:Bind Line3.Due, Mode=OneWay}" /><Run Text="{x:Bind Line3.Overdue, Mode=OneWay}" Foreground="{StaticResource OverdueTextBrush}" FontWeight="SemiBold" /><Run Text="{x:Bind Line3.StatusLead, Mode=OneWay}" /><Run Text="{x:Bind Line3.StatusDot, Mode=OneWay}" Foreground="{x:Bind StatusBrush, Mode=OneWay}" /><Run Text="{x:Bind Line3.Status, Mode=OneWay}" /><Run Text="{x:Bind Line3.Rest, Mode=OneWay}" />
+                                </TextBlock>
+                            </Grid>
                             <Grid Grid.Column="2" HorizontalAlignment="Right" Opacity="0">
                                 <Rectangle Width="52" HorizontalAlignment="Right" IsHitTestVisible="False" Fill="{StaticResource FadeBaseBrush}" />
                                 <Rectangle Width="52" HorizontalAlignment="Right" IsHitTestVisible="False" Fill="{StaticResource FadeHoverBrush}" />

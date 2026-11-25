@@ -68,3 +68,6 @@ public static class TaskDateRules
     public static DateTime? ShiftStart(DateTime? start, DateTime oldDue, DateTime newDue) =>
         start is { } s ? s.Date + (newDue.Date - oldDue.Date) : null;
 }
+
+/// <summary>タスクの日付の組(開始日・期限・期限に時刻があるか)。ガントの編集の保存と、元に戻す(Undo)のための直前の値に使う。</summary>
+public readonly record struct TaskDates(DateTime? Start, DateTime? Due, bool DueHasTime);

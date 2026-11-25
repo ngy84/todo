@@ -16,7 +16,7 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.18.5</Version>
+    <Version>0.18.6</Version>
     <NoWarn>$(NoWarn);MVVMTK0045</NoWarn>
     <!-- 単一インスタンス制御のため、Main は Program.cs で自前定義する -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>

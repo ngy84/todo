@@ -9,11 +9,15 @@ try {
     Select-Section "未分類" 0
 
     # ── 期限(日付のみ): 昨日 / 今日 / 先の日付 ──
-    Select-Task "レポート作成"; Pick-Date "期限の日付" 18          # 昨日(期限切れ)
-    Select-Task "会議準備";     Pick-Date "期限の日付" 19          # 今日
-    Select-Task "買い物";       Pick-Date "期限の日付" 25          # 未来
+    # 日付は実施日から決める(カレンダーは今月だけを使うため、月初・月末は避ける)
+    $today = Get-Date
+    if ($today.Day -lt 2 -or $today.Day + 2 -gt [DateTime]::DaysInMonth($today.Year, $today.Month)) { throw "月初(1 日)・月末(最後の 2 日)は日付を選べないため、別の日に実施してください" }
+    $yDay = $today.Day - 1; $fDay = $today.Day + 2
+    Select-Task "レポート作成"; Pick-Date "期限の日付" $yDay          # 昨日(期限切れ)
+    Select-Task "会議準備";     Pick-Date "期限の日付" $today.Day    # 今日
+    Select-Task "買い物";       Pick-Date "期限の日付" $fDay         # 未来
     $t = Row-Texts "レポート作成"
-    Check "V-020a" (@($t | Where-Object { $_ -like "*11/18*" }).Count -gt 0) "期限のみ設定が一覧に表示される: $($t -join '/')"
+    Check "V-020a" (@($t | Where-Object { $_ -like "*$($today.Month)/$yDay(*" }).Count -gt 0) "期限のみ設定が一覧に表示される: $($t -join '/')"
     Check "V-021a" ((View-Label "期限切れ") -like "*(1)*") "期限切れビューの件数が 1 件: $(View-Label '期限切れ')"
     Check "V-044a" ((View-Label "今日") -like "*(1)*") "今日ビューの件数が 1 件: $(View-Label '今日')"
 
@@ -54,7 +58,7 @@ try {
     Start-Sleep -Milliseconds 800
     $t = Row-Texts "請求書"
     Check "V-020b" (@($t | Where-Object { $_ -like "*🔔*" }).Count -gt 0) "通知のみ(期限なし)が設定できる: $($t -join '/')"
-    Check "V-020c" (@(Row-Texts "請求書" | Where-Object { $_ -like "*11/*" -and $_ -notlike "*🔔*" }).Count -eq 0) "通知だけで期限は設定されない"
+    Check "V-020c" (@(Row-Texts "請求書" | Where-Object { $_ -like "*📅*" }).Count -eq 0) "通知だけで期限は設定されない"
     $null = Shot "B1-final"
 }
 catch { Check "B1-script-error" $false $_.Exception.Message; $null = Shot "B1-error" }

@@ -29,8 +29,11 @@ try {
     Add-Group "G1"; Add-Section "G1" "S1"; Select-Section "S1" 0
     Add-Task "T1"; Add-Task "T2"
     Select-Task "T1"
-    Pick-Date "期限の日付" 26
-    Pick-Date "通知の日付" 26
+    # 期限・通知は明日(カレンダーは今月だけを使うため、月末は避ける)
+    $tomorrow = (Get-Date).AddDays(1)
+    if ($tomorrow.Month -ne (Get-Date).Month) { throw "月末は明日の日付を選べないため、別の日に実施してください" }
+    Pick-Date "期限の日付" $tomorrow.Day
+    Pick-Date "通知の日付" $tomorrow.Day
     Add-Tag "急ぎ"
     Start-Sleep -Milliseconds 600
     Select-View "すべて"; Start-Sleep -Milliseconds 800

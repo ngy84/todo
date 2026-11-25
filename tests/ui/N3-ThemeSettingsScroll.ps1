@@ -70,13 +70,14 @@ try {
     # ───────── V-112・V-113: 表示期間・週の開始曜日(ふりかえり) ─────────
     Select-View "ふりかえり"; Start-Sleep -Milliseconds 1200
     $m3 = @(Find-Named "完了数のヒートマップ*")[0].Current.Name
-    Check "V-112a" ($m3 -like "*2026/8/25*") "既定 3 か月: $m3"
+    $from3 = (Get-Date).AddMonths(-3).ToString("yyyy/M/d"); $from12 = (Get-Date).AddMonths(-12).ToString("yyyy/M/d")   # 実施日から計算(日付に依存しない)
+    Check "V-112a" ($m3 -like "*$from3*") "既定 3 か月: $m3"
     Open-Settings
     Check "V-112b" ((Combo-Selected (Settings-Combo "ヒートマップの表示期間")) -like "*3 か月*") "設定の既定は 3 か月"
     Pick-ComboItem (Settings-Combo "ヒートマップの表示期間") "12 か月"
     Close-Settings; Start-Sleep -Milliseconds 800
     $m12 = @(Find-Named "完了数のヒートマップ*")[0].Current.Name
-    Check "V-112c" ($m12 -like "*2025/11/*") "12 か月にすると即時に反映される: $m12"
+    Check "V-112c" ($m12 -like "*$from12*") "12 か月にすると即時に反映される: $m12"
     $null = Shot "N3-review-12m"
     # 曜日の並び(日曜始まり: 月・水・金が 2 行目・4 行目・6 行目)
     $sun = (Hm-Label "月") -and (Hm-Label "水") -and -not (Hm-Label "火")
@@ -90,7 +91,7 @@ try {
     $null = Start-TestApp -Name q; Focus-App
     Select-View "ふりかえり"; Start-Sleep -Milliseconds 1200
     $again = @(Find-Named "完了数のヒートマップ*")[0].Current.Name
-    Check "V-112d" ($again -like "*2025/11/*") "再起動後も 12 か月が保たれる: $again"
+    Check "V-112d" ($again -like "*$from12*") "再起動後も 12 か月が保たれる: $again"
     Open-Settings
     Check "V-113b" ((Combo-Selected (Settings-Combo "週の開始曜日")) -like "*月曜日*") "再起動後も週の開始曜日(月曜日)が保たれる"
     Pick-ComboItem (Settings-Combo "週の開始曜日") "日曜日"

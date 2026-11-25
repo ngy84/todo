@@ -141,6 +141,54 @@ public sealed class PerformanceTests : IDisposable
         await Measure("直近 7 日の完了数", () => _svc.GetDailyCompletedAsync());
     }
 
+    /// <summary>
+    /// v0.18.2: 開始日(D-033)を持つタスクが多くても「今日」は速く、結果は Core の規則(<see cref="TodayRules.IsInToday"/>)と一致する。
+    /// 時計は 2026-06-15 12:00(ローカル)。期限・今日のタスク・開始日(過去・今日・未来)を散らす。
+    /// </summary>
+    [Fact]
+    public async Task TodayView_With10000Tasks_AndStartDates_IsFast_AndMatchesTheRules()
+    {
+        await SeedAsync();
+        var today = new DateTime(2026, 6, 15);
+        await using (var db = _factory.CreateDbContext())
+        {
+            var all = db.Tasks.ToList();
+            for (var i = 0; i < all.Count; i++)
+            {
+                var t = all[i];
+                if (i % 3 == 0) t.DueDate = today.AddHours(i % 2 == 0 ? 9 : 0);               // 期限が今日(時刻つき・日付のみ)
+                if (i % 4 == 1) t.TodayOn = today.AddDays(-(i % 5));                            // 今日のタスク(持ち越しを含む)
+                // 開始日: 期限がある・期限が無い、過去・今日・未来を散らす(期限がある場合は開始日 ≦ 期限を守る)
+                if (i % 5 != 0)
+                {
+                    var offset = (i % 7) - 3;                                                  // -3〜+3 日
+                    var start = today.AddDays(offset);
+                    if (t.DueDate is { } due && start > due.Date) start = due.Date;
+                    t.StartDate = start;
+                }
+            }
+            await db.SaveChangesAsync();
+        }
+
+        var localNow = new DateTime(2026, 6, 15, 12, 0, 0);
+        List<TaskItem> everything;
+        await using (var db = _factory.CreateDbContext())
+            everything = db.Tasks.AsNoTracking().Include(t => t.Status).ToList();
+        var expected = everything.Count(t => TodayRules.IsInToday(
+            t.DueDate, t.TodayOn, t.Status!.Kind == StatusKind.Done,
+            t.CompletedAt is { } c ? c.ToLocalTime() : null, localNow, t.StartDate));
+        var notStarted = everything.Count(t => t.StartDate is { } s && s.Date > today);
+        Assert.True(notStarted > 1000, "未来の開始日のタスクが十分にある前提");
+
+        var today10k = await Measure("スマートビュー: 今日(開始日あり)", () => _svc.QueryTasksAsync(new TaskFilter { View = SmartView.Today }));
+        Assert.Equal(expected, today10k.Count);
+        Assert.All(today10k, t => Assert.True(TodayRules.IsStarted(t.StartDate, localNow)));
+        var count = await Measure("件数: 今日(開始日あり)", () => _svc.CountAsync(SmartView.Today));
+        Assert.Equal(today10k.Count(t => t.Status!.Kind != StatusKind.Done), count);
+        var progress = await Measure("今日の消化状況(開始日あり)", () => _svc.GetTodayProgressAsync());
+        Assert.Equal(expected, progress.Total);
+    }
+
     [Fact]
     public async Task SearchAndFilters_With10000Tasks_AreFast()
     {

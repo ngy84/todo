@@ -105,3 +105,36 @@ public class TodayRulesStartDateTests
     [Fact] public void NoStart_BehavesAsBefore() =>
         Assert.True(TodayRules.IsInToday(Today, null, false, null, Now, startDate: null));
 }
+
+/// <summary>開始前の印と、「今日」に出ない理由の注記(v0.18.1)。</summary>
+public class StartMarkTests
+{
+    private static readonly DateTime Now = new(2026, 11, 25, 15, 30, 0);
+
+    [Fact] public void FutureStart_SameYear_ShowsMonthDayAndWeekday() =>
+        Assert.Equal("▶ 12/1(火) から", TaskDateRules.StartMark(new DateTime(2026, 12, 1), Now));
+
+    [Fact] public void FutureStart_OtherYear_ShowsTheYear() =>
+        Assert.Equal("▶ 2027/1/4(月) から", TaskDateRules.StartMark(new DateTime(2027, 1, 4), Now));
+
+    [Fact] public void TomorrowIsFuture_TodayAndPastAndNullAreEmpty()
+    {
+        Assert.Equal("▶ 11/26(木) から", TaskDateRules.StartMark(new DateTime(2026, 11, 26), Now));
+        Assert.Equal("", TaskDateRules.StartMark(new DateTime(2026, 11, 25, 23, 0, 0), Now));
+        Assert.Equal("", TaskDateRules.StartMark(new DateTime(2026, 11, 1), Now));
+        Assert.Equal("", TaskDateRules.StartMark(null, Now));
+    }
+
+    [Fact] public void TodayNote_OnlyForAFutureStart()
+    {
+        Assert.Equal("開始日(12/1(火))になるまで「今日」には表示されません。", TaskDateRules.TodayNote(new DateTime(2026, 12, 1), Now));
+        Assert.Equal("", TaskDateRules.TodayNote(new DateTime(2026, 11, 25), Now));
+        Assert.Equal("", TaskDateRules.TodayNote(null, Now));
+    }
+
+    [Fact] public void MarkAndNote_AgreeWithTodayRulesIsStarted()
+    {
+        foreach (var d in new DateTime?[] { null, new DateTime(2026, 11, 24), new DateTime(2026, 11, 25), new DateTime(2026, 11, 26) })
+            Assert.Equal(!TodayRules.IsStarted(d, Now), TaskDateRules.StartMark(d, Now).Length > 0);
+    }
+}

@@ -160,6 +160,7 @@ v0.7.5〜v0.7.11 の追加メモは docs/archive/design-history.md(通常は読�
 ## M14 G1 の実装(開始日。v0.18.0。D-033)
 - **Core**: `TaskItem.StartDate`(`DateTime?`。ローカルの日付だけ)。`TaskDateRules.Normalize(start, due, edited)`(開始日 ≦ 期限。編集した側を優先して他方を揃える。期限の時刻は保つ。`DateAdjustment` を返す)・`Notice`(詳細ペインの通知文)・`ShiftStart`(繰り返しの次回の開始日)。`TodayRules.IsStarted` と `IsInToday(…, startDate)`(開始日が未来なら対象外)。`TaskCsv`(列「開始日」。期限の前。取り込みは開始日 > 期限の行をエラー行にする)、`MarkdownExporter`(`📅 開始 〜 期限`)。
 - **Data**: マイグレーション `AddTaskStartDate`(`Tasks.StartDate` を null 許容で追加するだけ)。`SetDueAsync` は `DateAdjustment` を返し、`SetStartAsync` を追加(いずれも `TaskDateRules.Normalize` を通す)。`ApplyFilter` の「今日」は `StartDate == null || StartDate < 明日` を足す(件数・今日の進捗〔`GetTodayProgressAsync`〕も同じクエリを使うので揃う)。ヒートマップの予定作業数(`GetPlannedCountsAsync`)は変えない。繰り返しの次回(`GenerateNextOccurrenceAsync`)は開始日を期限と同じ日数だけずらす。
+- **開始前の見え方(v0.18.1)**: `TaskDateRules.StartMark` / `TodayNote`(開始日が今日より後のときだけ文字列を返す。`TodayRules.IsStarted` と同じ判定)。`TaskVM` が `_startMark`(未完了のみ)を期限の前に並べて補助行の「期限」の枠へ入れ、詳細ペインは `TodayStartNote`(「今日のタスクにする」の下)に注記を出す。
 - **App**: 詳細ペインに「開始日」(`StartPicker` + 解除 + 通知文 `DateNoticeText`)。`MainViewModel.SetDueAsync` / `SetStartAsync` が `DateAdjustment` を返し、`MainWindow` が通知文を出す(別のタスクに移ると消える)。
 
 ## M14 の設計メモ(ガントチャート。D-033。G1 は v0.18.0 で実装済み。G2 以降は**未実装**)

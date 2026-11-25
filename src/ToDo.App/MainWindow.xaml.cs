@@ -208,6 +208,9 @@ public sealed partial class MainWindow : Window
             DueTimeCheck.IsEnabled = DuePicker.Date != null;
             DueTimePicker.Visibility = DueTimeCheck.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
+            var todayNote = TaskDateRules.TodayNote(t.StartDate, DateTime.Now);       // 開始日が未来なら、「今日」に出ない理由を示す
+            TodayStartNote.Text = todayNote;
+            TodayStartNote.Visibility = todayNote.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             StartPicker.Date = t.StartDate is { } start ? new DateTimeOffset(start.Date, TimeZoneInfo.Local.GetUtcOffset(start.Date)) : null;
             if (_noticeTaskId != t.Id) SetDateNotice(DateAdjustment.None);      // 別のタスクに移ったら、日付の調整の通知は消す
         }

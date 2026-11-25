@@ -48,6 +48,22 @@ public static class TaskDateRules
         _ => "",
     };
 
+    private static readonly System.Globalization.CultureInfo Ja = new("ja-JP");
+
+    private static string ShortDate(DateTime d, DateTime localNow) =>
+        d.ToString(d.Year == localNow.Year ? "M/d(ddd)" : "yyyy/M/d(ddd)", Ja);
+
+    /// <summary>
+    /// 一覧の行に出す、開始前の印(「▶ 12/1(火) から」)。開始日が今日より後のときだけ(開始日なし・今日以前は空)。
+    /// 「今日」には開始日まで出ないことの手がかりになる(D-033)。
+    /// </summary>
+    public static string StartMark(DateTime? start, DateTime localNow) =>
+        start is { } s && s.Date > localNow.Date ? $"▶ {ShortDate(s, localNow)} から" : "";
+
+    /// <summary>詳細ペインの「今日のタスクにする」の下に出す注記。開始日が今日より後のときだけ(それ以外は空)。</summary>
+    public static string TodayNote(DateTime? start, DateTime localNow) =>
+        start is { } s && s.Date > localNow.Date ? $"開始日({ShortDate(s, localNow)})になるまで「今日」には表示されません。" : "";
+
     /// <summary>開始日に、次回(繰り返し)の期限のずれ(日数)を足す。開始日が無ければ null。</summary>
     public static DateTime? ShiftStart(DateTime? start, DateTime oldDue, DateTime newDue) =>
         start is { } s ? s.Date + (newDue.Date - oldDue.Date) : null;

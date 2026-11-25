@@ -93,6 +93,7 @@ public partial class TaskVM : ObservableObject
     private readonly bool _sectionOnly;
     private LayoutMode _layout;
     private string _todayMark = "";
+    private string _startMark = "";     // 開始日が未来のときの「▶ 12/1(火) から」(未完了のみ。TaskDateRules.StartMark)
 
     /// <param name="sectionOnly">所属の表示をセクション名だけにする(かんばんはグループが共通のため)。</param>
     /// <param name="layout">ウィンドウ幅のレイアウト。一覧の行の段の分け方と、狭いときのセクション名だけの表示を決める。</param>
@@ -223,6 +224,7 @@ public partial class TaskVM : ObservableObject
         HasSubText = SubText.Length > 0;
 
         StatusBrush = UiColors.Brush(t.Status?.Color);
+        _startMark = IsDone ? "" : TaskDateRules.StartMark(t.StartDate, localNow);
         RebuildLines();
     }
 
@@ -234,9 +236,12 @@ public partial class TaskVM : ObservableObject
     {
         var location = !_showLocation ? ""
             : _sectionOnly || _layout == LayoutMode.Narrow ? SectionName : Location;
+        // 開始前の印は期限の前に並べる(開始日 ≦ 期限なので、開始前のタスクが期限切れになることはなく、期限切れの赤が印にかからない)
+        var dueText = ShowDue || ShowOverdue ? "📅 " + DueText : "";   // 期限にはカレンダーのアイコン(通知の 🔔 と同じ要領)
+        var dueSlot = _startMark.Length > 0 && dueText.Length > 0 ? _startMark + " " + dueText : _startMark.Length > 0 ? _startMark : dueText;
         var tiers = TaskSubLineRules.ComposeTiers(
             _layout, location,
-            ShowDue || ShowOverdue ? "📅 " + DueText : "", ShowOverdue,   // 期限にはカレンダーのアイコン(通知の 🔔 と同じ要領)
+            dueSlot, ShowOverdue,
             StatusName, Progress, TagsText, NotifyText, AttachText, _todayMark);
         Line1 = new SubLineView(tiers[0]);
         Line2 = new SubLineView(tiers[1]);

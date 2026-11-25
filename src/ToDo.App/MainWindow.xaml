@@ -488,6 +488,8 @@
                 <ToggleButton x:Name="TodayToggle" Content="☀ 今日のタスクにする" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                               Click="TodayToggle_Click" AutomationProperties.Name="今日のタスクにする"
                               ToolTipService.ToolTip="期限とは別に「今日」へ入れます。完了するか外すまで、翌日以降も「今日」に残ります(持ち越し)" />
+                <TextBlock x:Name="TodayStartNote" Visibility="Collapsed" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.Name="今日に表示されない理由" />
 
                 <!-- 開始日(M14 G1。D-033)。日付だけ。期限より後にすると期限を揃える(下の注記で知らせる) -->
                 <StackPanel Spacing="6">

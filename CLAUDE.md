@@ -11,6 +11,7 @@ Windows ネイティブのタスク管理アプリ(WinUI 3 / C# / .NET 8 / SQLit
 | `docs/decisions.md` | 設計判断記録(D-xxx)と未決事項 |
 | `docs/tasks.md` | 進行中のタスク(完了分は archive。残りは M10 のかんばんの複数選択、M14) |
 | `docs/verification.md` | 未了・一部の検証項目(V-xxx)と検証状況 |
+| `docs/mockups/` | 画面イメージ(ガントチャートのモック。SVG / PNG) |
 | `docs/packaging.md` | MSIX 配布の手順(配布作業のときだけ) |
 | `docs/archive/` | **アーカイブ。通常は読まない**(下記) |
 

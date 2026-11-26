@@ -10,11 +10,13 @@ internal static class WindowNative
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int cmd);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
-    [DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, int flags, int extra);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+    [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
+    [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr hWnd);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
 
     private const int SW_RESTORE = 9;
-    private const byte VK_MENU = 0x12;
-    private const int KEYEVENTF_KEYUP = 0x2;
 
     /// <summary>非表示(トレイ格納中)でも最小化でも、ウィンドウを表示して前面に出す。</summary>
     public static void Bring(Window window)
@@ -24,10 +26,24 @@ internal static class WindowNative
         if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
         window.Activate();
 
-        // 他のアプリが前面のときは SetForegroundWindow が拒否されることがあるため、Alt キーの押下で許可を得る
-        keybd_event(VK_MENU, 0, 0, 0);
-        keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);
-        SetForegroundWindow(hwnd);
+        // 前面化が拒否される場合は、前面スレッドに入力をアタッチして許可を得る。
+        // (以前は Alt キーを偽装送信していたが、他アプリのメニュー/ランチャーが反応するため廃止)
+        if (GetForegroundWindow() == hwnd) return;
+        if (SetForegroundWindow(hwnd) && GetForegroundWindow() == hwnd) return;
+
+        var fg = GetForegroundWindow();
+        var fgThread = fg == IntPtr.Zero ? 0 : GetWindowThreadProcessId(fg, out _);
+        var thisThread = GetCurrentThreadId();
+        var attached = fgThread != 0 && fgThread != thisThread && AttachThreadInput(thisThread, fgThread, true);
+        try
+        {
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+        }
+        finally
+        {
+            if (attached) AttachThreadInput(thisThread, fgThread, false);
+        }
     }
 
     /// <summary>ウィンドウをタスクバーからも隠す(トレイへ格納)。</summary>

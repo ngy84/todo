@@ -71,9 +71,12 @@ public sealed partial class MainWindow
         return new KeyChord((int)key, Down(VirtualKey.Control), Down(VirtualKey.Shift), Down(VirtualKey.Menu));
     }
 
+    private static bool ChordIs(VirtualKey key, bool ctrl) => ChordOf(key) is { Ctrl: var c, Shift: false, Alt: false } && c == ctrl;
+
     private void Root_ShortcutKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key is VirtualKey.Control or VirtualKey.Shift or VirtualKey.Menu or VirtualKey.LeftWindows or VirtualKey.RightWindows) return;
+        if (TryGanttUndo(e)) { e.Handled = true; return; }
         var chord = ChordOf(e.Key);
         foreach (var (command, action) in _globalShortcutActions)
         {

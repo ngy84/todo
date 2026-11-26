@@ -508,6 +508,8 @@ public sealed partial class MainWindow : Window
     private void WireGantt()
     {
         VM.TasksReloaded += RebuildGantt;
+        VM.TaskUpdated += RebuildGantt;
+        GanttPanel.DatesEdited += GanttDatesEdited;
         GanttPanel.TaskSelected += id =>
         {
             if (VM.Tasks.FirstOrDefault(t => t.Id == id) is not { } t) return;
@@ -519,6 +521,43 @@ public sealed partial class MainWindow : Window
             if (VM.Tasks.FirstOrDefault(t => t.Id == id) is { } t) VM.SelectedTask = t;
             if (VM.SelectedTask != null && _detailPlacement == DetailPlacement.Hidden) OpenDetail();
         };
+    }
+
+    // ガントの日付の編集(M14 G4)と Undo(直前の値を積む。ガントを切り替えても残るが、タスクが無ければ無視する)
+    private readonly Stack<(Guid Id, TaskDates Previous)> _ganttUndo = new();
+
+    /// <summary>編集・Undo したバーのタスクを選ぶ(詳細ペインに、変わった開始日・期限を出すため。詳細を開くことはしない)。</summary>
+    private void SelectGanttTask(Guid id)
+    {
+        if (VM.SelectedTask?.Id != id && VM.Tasks.FirstOrDefault(t => t.Id == id) is { } t) VM.SelectedTask = t;
+    }
+
+    private async void GanttDatesEdited(Guid id, DateTime? start, DateTime? due)
+    {
+        SelectGanttTask(id);
+        try { _ganttUndo.Push((id, await VM.SetDatesAsync(id, start, due))); }
+        catch (TodoRuleException ex) { await ShowMessageAsync(ex.Message); await VM.ReloadTasksAsync(); }
+        catch (Exception) { await VM.ReloadTasksAsync(); }
+    }
+
+    /// <summary>ガントの表示中の Ctrl + Z(入力欄にフォーカスがあるときは、その欄の元に戻す)で、直前の日付の編集を元に戻す。</summary>
+    private bool TryGanttUndo(KeyRoutedEventArgs e)
+    {
+        if (e.Handled || e.Key != VirtualKey.Z || !VM.ShowGantt || _ganttUndo.Count == 0) return false;
+        if (!ChordIs(e.Key, ctrl: true)) return false;
+        if (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox or CalendarDatePicker) return false;
+        GanttUndoRequested();
+        return true;
+    }
+
+    private async void GanttUndoRequested()
+    {
+        if (_ganttUndo.Count == 0) return;
+        var (id, previous) = _ganttUndo.Pop();
+        SelectGanttTask(id);
+        try { await VM.RestoreDatesAsync(id, previous); }
+        catch (TodoRuleException ex) { await ShowMessageAsync(ex.Message); await VM.ReloadTasksAsync(); }
+        catch (Exception) { await VM.ReloadTasksAsync(); }
     }
 
     private void RebuildGantt()

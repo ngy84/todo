@@ -114,6 +114,9 @@ public partial class MainViewModel : ObservableObject
     /// <summary>一覧を読み込み直した直後に通知する(かんばんの再構築用)。</summary>
     public event Action? TasksReloaded;
 
+    /// <summary>一覧を読み直さずに、1 件だけ更新したとき(ガントがバーを描き直す)。</summary>
+    public event Action? TaskUpdated;
+
     /// <summary>通知日時が変わった(スケジューラの待機を再計算させる)。</summary>
     public event Action? NotifyScheduleChanged;
 
@@ -958,6 +961,21 @@ public partial class MainViewModel : ObservableObject
         return adjusted;
     }
 
+    /// <summary>ガントの編集(ドラッグ・キーボード)で、開始日と期限を一度に保存する。直前の値を返す(Undo 用。M14 G4)。</summary>
+    public async Task<TaskDates> SetDatesAsync(Guid taskId, DateTime? start, DateTime? due)
+    {
+        var previous = await _svc.SetTaskDatesAsync(taskId, start, due);
+        await RefreshTaskAsync(taskId);
+        return previous;
+    }
+
+    /// <summary>直前の開始日・期限へ戻す(ガントの Undo)。</summary>
+    public async Task RestoreDatesAsync(Guid taskId, TaskDates dates)
+    {
+        await _svc.SetTaskDatesAsync(taskId, dates);
+        await RefreshTaskAsync(taskId);
+    }
+
     public async Task AddTagAsync(string name)
     {
         if (CurrentTask == null || string.IsNullOrWhiteSpace(name)) return;
@@ -1157,6 +1175,7 @@ public partial class MainViewModel : ObservableObject
         {
             // GetTaskAsync は所属グループ名を含まないが、TaskVM.Update は取得できない場合に既存の Location を維持する
             Tasks.FirstOrDefault(t => t.Id == taskId)?.Update(fresh);
+            TaskUpdated?.Invoke();
         }
         if (reloadDetail && SelectedTask?.Id == taskId) await LoadDetailAsync(taskId);
         await RefreshCountsAsync();

@@ -46,6 +46,11 @@ internal static class WindowNative
         }
     }
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
+
+    /// <summary>ウィンドウを作る前の致命的なエラーを、OS のメッセージボックスで知らせる(OK のみ)。</summary>
+    public static void ShowFatalError(string title, string message) => MessageBoxW(IntPtr.Zero, message, title, 0x10 /* MB_ICONERROR */);
+
     /// <summary>ウィンドウをタスクバーからも隠す(トレイへ格納)。</summary>
     public static void HideToTray(Window window) => window.AppWindow.Hide();
 }

@@ -19,7 +19,7 @@ function Toggle-On([string]$name) { $e = Find-El -Name $name -Type $CT::Button -
 
 try {
     $today = Get-Date
-    if ($today.Day + 5 -gt [DateTime]::DaysInMonth($today.Year, $today.Month)) { throw "月末(最後の 5 日)は日付を選べないため、別の日に実施してください" }
+    if ($today.Day + 4 -gt [DateTime]::DaysInMonth($today.Year, $today.Month)) { throw "月末(最後の 4 日)は日付を選べないため、別の日に実施してください" }
     $d = $today.Day
 
     $null = Start-TestApp -Name g -Fresh

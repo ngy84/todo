@@ -49,7 +49,18 @@ public partial class App : Application
     protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
         Services = BuildServices();
-        InitializeDatabase();
+        try { InitializeDatabase(); }
+        catch (Exception ex)
+        {
+            // マイグレーションなどに失敗したら、クラッシュではなくメッセージを出して終了する(退避した todo.db.bak は残る)
+            AppLog.Error("InitializeDatabase", ex);
+            WindowNative.ShowFatalError("ToDo",
+                "データベースを開けませんでした。\n\n" +
+                "更新の前に退避したバックアップ(todo.db.bak)がデータフォルダにあれば、todo.db と置き換えると元に戻せます。\n" +
+                $"データフォルダ: {AppPaths.DataDirectory}");
+            Environment.Exit(1);
+            return;
+        }
         _dispatcher = DispatcherQueue.GetForCurrentThread();
 
         var svc = Services.GetRequiredService<TodoService>();

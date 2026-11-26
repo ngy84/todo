@@ -1,4 +1,5 @@
 using Microsoft.UI;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -16,7 +17,7 @@ namespace ToDo.App;
 /// <summary>
 /// ガントチャートの部品(M14 G2・G3。D-033)。左にタスクの列、右に時間軸(上に月・週・日の目盛り、本体にバー)を、
 /// <see cref="Canvas"/> に<b>見えている行と日だけ</b>を自前で描く(数千件でも軽い。範囲の計算は Core の <see cref="GanttLayout"/>・<see cref="GanttRules"/>)。
-/// 閲覧(選択・ダブルクリックで詳細)とズーム(日 / 週 / 月)・「今日へ」・キーボードでの行の移動まで。ドラッグでの日付の編集(G4)はまだ無い。
+/// 閲覧(選択・ダブルクリックで詳細)とズーム(日 / 週 / 月)・「今日へ」・キーボードでの行の移動まで。ドラッグ・Alt + 矢印での日付の編集(G4。計算は Core の <see cref="GanttEdit"/>、保存と Undo は呼び出し側)。
 /// 狭い幅(&lt; 560 DIP)ではタスクの列を畳み、タイトルをバーの上に重ねる。色はテーマ(<see cref="UiColors.Theme"/>)に合わせて <see cref="Redraw"/> で描き直す。
 /// </summary>
 public sealed class GanttView : UserControl
@@ -59,6 +60,19 @@ public sealed class GanttView : UserControl
 
     /// <summary>バー・行をダブルクリック / Enter したとき(詳細ペインを開く)。</summary>
     public event Action<Guid>? TaskOpened;
+
+    /// <summary>ドラッグ・キーボードで開始日・期限が変わったとき(保存は呼び出し側。Id、新しい開始日、新しい期限)。</summary>
+    public event Action<Guid, DateTime?, DateTime?>? DatesEdited;
+
+    // ドラッグ中の状態(G4)
+    private sealed record DragState(Guid Id, GanttHitPart Part, DateTime? Start, DateTime? Due, double PressX)
+    {
+        public bool Moving;
+        public GanttDates Preview = new(Start, Due);
+    }
+    private DragState? _drag;
+    private long _dragEndedAt = -10000;     // ドラッグが終わった時刻(直後の Tapped だけ無視する。発火しないこともあるので、フラグではなく時刻で見る)
+    private const double DragThreshold = 4;
 
     public GanttView()
     {
@@ -130,6 +144,11 @@ public sealed class GanttView : UserControl
         _scroll.SizeChanged += (_, _) => OnResized();
         SizeChanged += (_, _) => OnResized();
         _scroll.ViewChanged += (_, _) => { SyncShift(); Redraw(); };
+        _body.PointerPressed += Body_PointerPressed;
+        _body.PointerMoved += Body_PointerMoved;
+        _body.PointerReleased += Body_PointerReleased;
+        _body.PointerCanceled += (_, _) => CancelDrag();
+        _body.PointerCaptureLost += (_, _) => CancelDrag();
         _body.Tapped += Body_Tapped;
         _body.DoubleTapped += Body_DoubleTapped;
         _listCanvas.Tapped += List_Tapped;
@@ -337,7 +356,7 @@ public sealed class GanttView : UserControl
                 continue;
             }
 
-            var item = _dated[row.Index];
+            var item = Shown(_dated[row.Index]);
             if (item.Id == _selected)
             {
                 AddRect(_body, 0, row.Y, totalW, row.Height, accent, 0.14);
@@ -350,6 +369,7 @@ public sealed class GanttView : UserControl
             if (GanttRules.Rect(_range, bar, _scale) is not { } rect) continue;
             if (rect.X + rect.Width < left || rect.X > right) continue;           // 見えている日の外のバーは描かない
             DrawBar(item, bar, rect, row, GanttStyle.Of(item, now), now, narrow, scrollX, red, primary);
+            if (_drag is { Moving: true } dr && dr.Id == item.Id) DrawDragLabel(item, rect, row, primary);
         }
 
         // 今日の縦線
@@ -474,6 +494,7 @@ public sealed class GanttView : UserControl
     private void Body_Tapped(object sender, TappedRoutedEventArgs e)
     {
         Focus(FocusState.Pointer);
+        if (Environment.TickCount64 - _dragEndedAt < 250) return;
         if (TaskAtBody(e) is { } id) TaskSelected?.Invoke(id);
     }
 
@@ -495,6 +516,99 @@ public sealed class GanttView : UserControl
         if (TaskAtList(e.GetPosition(_listCanvas)) is { } id) TaskOpened?.Invoke(id);
     }
 
+    // ───────── ドラッグでの日付の編集(G4) ─────────
+
+    private void Body_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var pt = e.GetCurrentPoint(_body);
+        if (!pt.Properties.IsLeftButtonPressed) return;
+        Focus(FocusState.Pointer);          // ドラッグ後は Tapped が来ないので、押した時点でフォーカスを取る(Esc・Ctrl + Z・Alt + 矢印を受けるため)
+        var hit = GanttHitTest.Test(_rows, _dated, _range, _scale, pt.Position.X, pt.Position.Y);
+        if (hit.TaskIndex < 0 || hit.Part == GanttHitPart.None) return;
+        var item = _dated[hit.TaskIndex];
+        if (!GanttEdit.CanEdit(item.IsDone)) return;                     // 完了したタスクは動かさない(選択だけ)
+        _drag = new DragState(item.Id, hit.Part, item.Start, item.Due, pt.Position.X);
+        _body.CapturePointer(e.Pointer);
+    }
+
+    private void Body_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        var pt = e.GetCurrentPoint(_body);
+        if (_drag is not { } d)
+        {
+            // ホバー: 編集できるバーの端では、左右のサイズ変更のカーソル
+            var hit = GanttHitTest.Test(_rows, _dated, _range, _scale, pt.Position.X, pt.Position.Y);
+            var edge = hit.TaskIndex >= 0 && GanttEdit.CanEdit(_dated[hit.TaskIndex].IsDone)
+                && hit.Part is GanttHitPart.StartEdge or GanttHitPart.EndEdge;
+            ProtectedCursor = InputSystemCursor.Create(edge ? InputSystemCursorShape.SizeWestEast : InputSystemCursorShape.Arrow);
+            return;
+        }
+
+        if (!pt.Properties.IsLeftButtonPressed)     // 離したことを受け取れなかったとき(状態を残さない)
+        {
+            _body.ReleasePointerCapture(e.Pointer);
+            CancelDrag();
+            return;
+        }
+
+        var dx = pt.Position.X - d.PressX;
+        if (!d.Moving && Math.Abs(dx) < DragThreshold) return;
+        d.Moving = true;
+        d.Preview = Compute(d, GanttEdit.DaysForDelta(dx, _scale));
+        Redraw();
+        e.Handled = true;
+    }
+
+    private static GanttDates Compute(DragState d, int days) => d.Part switch
+    {
+        GanttHitPart.StartEdge => (d.Start ?? d.Due) is { } sb ? GanttEdit.ResizeStart(d.Start, d.Due, sb.Date.AddDays(days)) : new(d.Start, d.Due),
+        GanttHitPart.EndEdge => (d.Due ?? d.Start) is { } eb ? GanttEdit.ResizeEnd(d.Start, d.Due, eb.Date.AddDays(days)) : new(d.Start, d.Due),
+        _ => GanttEdit.MoveBy(d.Start, d.Due, days),
+    };
+
+    private void Body_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (_drag is not { } d) return;
+        _drag = null;
+        _body.ReleasePointerCapture(e.Pointer);
+        if (!d.Moving) return;
+        _dragEndedAt = Environment.TickCount64;
+        if (d.Preview.Start != d.Start || d.Preview.Due != d.Due) DatesEdited?.Invoke(d.Id, d.Preview.Start, d.Preview.Due);
+        else Redraw();
+    }
+
+    /// <summary>ドラッグを取り消す(Esc・ポインターの取り消し)。保存しない。</summary>
+    private void CancelDrag()
+    {
+        if (_drag == null) return;
+        var moved = _drag.Moving;
+        _drag = null;
+        if (moved) { _dragEndedAt = Environment.TickCount64; Redraw(); }
+    }
+
+    /// <summary>描画用: ドラッグ中のタスクは、プレビューの日付で描く。</summary>
+    private GanttItem Shown(GanttItem item) =>
+        _drag is { Moving: true } d && d.Id == item.Id ? item with { Start = d.Preview.Start, Due = d.Preview.Due } : item;
+
+    /// <summary>ドラッグ中の日付のツールチップ(バーの上に出す)。</summary>
+    private void DrawDragLabel(GanttItem item, GanttRect rect, GanttRow row, Brush primary)
+    {
+        var border = new Border
+        {
+            Child = new TextBlock { Text = GanttEdit.DragLabel(item.Start, item.Due), FontSize = 11, Foreground = primary },
+            Padding = new Thickness(6, 2, 6, 2), CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1),
+            Background = UiColors.ThemeBrush("SolidBackgroundFillColorBaseBrush", new SolidColorBrush(Colors.White)),
+            BorderBrush = UiColors.ThemeBrush("DividerStrokeColorDefaultBrush", new SolidColorBrush(Colors.Gray)),
+            IsHitTestVisible = false,
+        };
+        Canvas.SetLeft(border, Math.Max(_scroll.HorizontalOffset + 4, rect.X));
+        Canvas.SetTop(border, Math.Max(0, row.Y - 20));
+        _body.Children.Add(border);
+    }
+
+    private static bool IsDown(VirtualKey key) =>
+        Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
     private int CurrentRow()
     {
         if (_selected is not { } id) return -1;
@@ -507,6 +621,19 @@ public sealed class GanttView : UserControl
     private void OnKeyDown(object sender, KeyRoutedEventArgs e)
     {
         var current = CurrentRow();
+        if (e.Key == VirtualKey.Escape && _drag != null) { CancelDrag(); e.Handled = true; return; }
+        if (e.Key is VirtualKey.Left or VirtualKey.Right && IsDown(VirtualKey.Menu))
+        {
+            // Alt + ←/→: バーを 1 日動かす。Alt + Shift + ←/→: 期限を 1 日動かす(完了したタスクは動かさない)
+            e.Handled = true;
+            if (current < 0 || _drag != null) return;
+            var sel = _dated[_rows[current].Index];
+            if (!GanttEdit.CanEdit(sel.IsDone)) return;
+            var days = e.Key == VirtualKey.Left ? -1 : 1;
+            var r = IsDown(VirtualKey.Shift) ? GanttEdit.ResizeEndBy(sel.Start, sel.Due, days) : GanttEdit.MoveBy(sel.Start, sel.Due, days);
+            if (r.Start != sel.Start || r.Due != sel.Due) DatesEdited?.Invoke(sel.Id, r.Start, r.Due);
+            return;
+        }
         int target;
         switch (e.Key)
         {

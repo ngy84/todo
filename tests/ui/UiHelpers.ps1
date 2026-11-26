@@ -21,7 +21,7 @@ public static class UiNative {
 }
 "@
 
-$script:Scratch = "C:\Users\u2060\AppData\Local\Temp\claude\2025541ae2135576\1d1bd394-7f20-44cc-896c-aa4a846608a7\scratchpad"
+$script:Scratch = "C:\Users\u2060\AppData\Local\Temp\claude\2025541ae2135576\13b62cb8-1e82-4e5f-81ab-ce36516a9446\scratchpad"
 $script:ExePath = Join-Path $Scratch "uibin\ToDo.exe"
 $script:StateFile = Join-Path $Scratch "uistate.json"
 $script:ShotDir = Join-Path $Scratch "shots"

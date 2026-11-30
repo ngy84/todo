@@ -55,7 +55,7 @@ public partial class TodoService
     /// <summary>
     /// 繰り返しタスクが完了(完了種別への遷移)した際に、次回タスクを生成する。呼び出し側の SaveChanges で保存される。
     /// 完了した回は履歴として残り、次回タスクはタイトル・説明・フラグ・タグ・サブタスク(未完了に戻す)・繰り返し設定を引き継ぐ。
-    /// 添付は引き継がない。期限が無い・終了条件に達した・既に次回が生成済みの場合は何もしない。
+    /// 添付は実体を共有して引き継ぐ。期限が無い・終了条件に達した・既に次回が生成済みの場合は何もしない。
     /// </summary>
     private async Task GenerateNextOccurrenceAsync(TodoDbContext db, TaskItem t)
     {
@@ -107,6 +107,18 @@ public partial class TodoService
         foreach (var tag in t.Tags) copy.Tags.Add(tag);
         foreach (var s in t.Subtasks.OrderBy(x => x.SortOrder))
             copy.Subtasks.Add(new Subtask { Title = s.Title, Note = s.Note, IsDone = false, SortOrder = s.SortOrder });
+
+        // 添付は実体を共有して引き継ぐ(同じ StoredPath を指す行を追加。容量を増やさない)。
+        // ファイルは、参照する行が無くなったときに削除する(RemoveAttachmentAsync / 孤児整理)
+        await db.Entry(t).Collection(x => x.Attachments).LoadAsync();
+        foreach (var a in t.Attachments.OrderBy(x => x.CreatedAt))
+        {
+            copy.Attachments.Add(new Attachment
+            {
+                Id = Guid.NewGuid(), TaskId = copy.Id, FileName = a.FileName, StoredPath = a.StoredPath,
+                MimeType = a.MimeType, Size = a.Size, IsImage = a.IsImage, CreatedAt = a.CreatedAt,
+            });
+        }
 
         db.Tasks.Add(copy);
     }

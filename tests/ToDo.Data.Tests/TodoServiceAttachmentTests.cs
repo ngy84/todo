@@ -337,7 +337,7 @@ public sealed class TodoServiceAttachmentTests : IDisposable
     }
 
     [Fact]
-    public async Task RecurringSuccessor_DoesNotCarryAttachments()
+    public async Task RecurringSuccessor_SharesAttachmentFile_UntilLastReferenceIsGone()
     {
         var (_, _, t) = await NewTask();
         await _svc.SetDueAsync(t.Id, new DateTime(2026, 6, 15), false);
@@ -349,7 +349,33 @@ public sealed class TodoServiceAttachmentTests : IDisposable
         var all = await _svc.QueryTasksAsync(new TaskFilter());
         Assert.Equal(2, all.Count);
         Assert.Single(all.Single(x => x.Id == t.Id).Attachments);
-        Assert.Empty(all.Single(x => x.Id != t.Id).Attachments);
+        var next = all.Single(x => x.Id != t.Id);
+        var copy = Assert.Single(next.Attachments);
+        Assert.Equal("a.txt", copy.FileName);
+        Assert.NotEqual(a.Id, copy.Id);
+        Assert.Equal(a.StoredPath, copy.StoredPath);   // 実体は共有(容量を増やさない)
+
+        // 片方の添付を外してもファイルは残り、最後の参照が無くなったら削除される
+        await _svc.RemoveAttachmentAsync(a.Id);
+        Assert.True(_store.Exists(copy.StoredPath));
+        await _svc.RemoveAttachmentAsync(copy.Id);
+        Assert.False(_store.Exists(copy.StoredPath));
+    }
+
+    [Fact]
+    public async Task RecurringSuccessor_DeletingOriginalTask_KeepsSharedFile()
+    {
+        var (_, _, t) = await NewTask();
+        await _svc.SetDueAsync(t.Id, new DateTime(2026, 6, 15), false);
+        await _svc.SetRecurrenceAsync(t.Id, new Recurrence { Pattern = RecurrencePattern.Daily });
+        var a = await _svc.AddAttachmentAsync(t.Id, Src("a.txt"));
+        await _svc.CompleteTaskAsync(t.Id);
+
+        await _svc.DeleteTaskAsync(t.Id);
         Assert.True(_store.Exists(a.StoredPath));
+
+        var next = Assert.Single(await _svc.QueryTasksAsync(new TaskFilter()));
+        await _svc.DeleteTaskAsync(next.Id);
+        Assert.False(_store.Exists(a.StoredPath));
     }
 }

@@ -81,7 +81,9 @@ public partial class TodoService
 
         if (Attachments is { } store)
         {
-            store.TryDelete(rel);
+            // 繰り返しの他の回が同じファイルを共有しているときは、実体を残す
+            if (!await db.Attachments.AnyAsync(x => x.StoredPath == rel))
+                store.TryDelete(rel);
             store.RemoveEmptyFolders();
         }
     }

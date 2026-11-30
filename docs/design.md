@@ -71,7 +71,7 @@ AppSetting(key, value)
 - `TaskCompletionService.Complete(task)`:
   1. トランザクション開始。
   2. status を Done に、`completed_at` を設定。
-  3. recurrence があり終了条件未達なら、次回タスクを生成(`series_id` 引き継ぎ、サブタスクは未完了でコピー、notify_at は期限との差を保持)。
+  3. recurrence があり終了条件未達なら、次回タスクを生成(`series_id` 引き継ぎ、サブタスクは未完了でコピー、notify_at は期限との差を保持、添付は同じ `stored_path` を指す行を追加して実体を共有。D-037)。
   4. 予約済み通知を取り消し、新タスクの通知を予約。
   5. コミット。
 - 完了日が次回期限を超えている場合は、完了日以降の最初の該当日まで繰り上げ。
@@ -96,6 +96,7 @@ AppSetting(key, value)
 - サムネイル: 画像のみ生成し `%LOCALAPPDATA%\ToDo\thumbs\` にキャッシュ(最大辺 256px)。
 - 開く: `Launcher.LaunchFileAsync`。実行形式は確認ダイアログ。
 - 削除: DB 行削除とファイル削除を同一ユースケース内で行い、失敗時は孤児ファイルを起動時クリーンアップ。
+- 共有(D-037): 繰り返しタスクの次回分は、添付の行を追加して同じ `stored_path` を指す(ファイルは複製しない)。添付を外すときは、同じ `stored_path` を指す行が残っていればファイルを削除しない。孤児整理は「どれかの行が参照するパスは残す」ので、タスク・セクション・グループの削除でも共有ファイルは守られる。
 
 ### 4.6 かんばん
 - `ItemsRepeater`/`ListView` を列ごとに配置、ドラッグ&ドロップは WinUI 標準 DragDrop。

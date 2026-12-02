@@ -438,6 +438,7 @@
                 <Button Content="今日のタスクから外す" Click="BulkTodayOff_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択を今日のタスクから外す" />
                 <Button Content="⚑ フラグを付ける" Click="BulkFlagOn_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択にフラグを付ける" />
                 <Button Content="⚐ フラグを外す" Click="BulkFlagOff_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択のフラグを外す" />
+                <Button Content="📅 期限を変更…" Click="BulkDue_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択の期限を変更" />
                 <Button Content="別のセクションへ移動…" Click="BulkMove_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択を別のセクションへ移動" />
                 <Button Content="🗑 削除…" Click="BulkDelete_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択を削除" />
                 <Button Content="選択を解除(Esc)" Click="BulkClear_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="選択を解除" />

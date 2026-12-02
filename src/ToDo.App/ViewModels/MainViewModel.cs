@@ -881,6 +881,7 @@ public partial class MainViewModel : ObservableObject
     public async Task<BulkResult> BulkDeleteAsync() => await AfterBulkAsync(await _svc.DeleteTasksAsync(SelectedIds()), tagsChanged: true);
     public async Task<BulkResult> BulkMoveAsync(Guid sectionId) => await AfterBulkAsync(await _svc.MoveTasksAsync(SelectedIds(), sectionId));
     public async Task<BulkResult> BulkFlagAsync(bool flag) => await AfterBulkAsync(await _svc.SetTasksFlagAsync(SelectedIds(), flag));
+    public async Task<BulkResult> BulkDueAsync(DateTime? due, bool hasTime) => await AfterBulkAsync(await _svc.SetTasksDueAsync(SelectedIds(), due, hasTime));
     public async Task<BulkResult> BulkTodayAsync(bool on) => await AfterBulkAsync(await _svc.SetTasksTodayAsync(SelectedIds(), on));
 
     /// <summary>選択全体の完了 / 未完了の切り替え(Space)。すべて完了済みなら未完了へ、そうでなければ完了にする。</summary>

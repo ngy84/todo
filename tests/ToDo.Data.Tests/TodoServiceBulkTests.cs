@@ -260,6 +260,31 @@ public sealed class TodoServiceBulkTests : IDisposable
     }
 
     [Fact]
+    public async Task Due_SetAlignsStart_SkipsSame_AndClears()
+    {
+        var (_, _, ts) = await Seed(3);
+        var ids = ts.Select(t => t.Id).ToList();
+        await _svc.SetStartAsync(ts[0].Id, new DateTime(2026, 12, 20));   // 新しい期限より後の開始日
+        await _svc.SetDueAsync(ts[1].Id, new DateTime(2026, 12, 10), false);   // すでに同じ期限
+
+        var r = await _svc.SetTasksDueAsync(ids, new DateTime(2026, 12, 10), false);
+        Assert.Equal(2, r.Changed);
+        Assert.Equal(1, r.Skipped);
+        foreach (var t in ts) Assert.Equal(new DateTime(2026, 12, 10), (await Get(t.Id)).DueDate);
+        Assert.Equal(new DateTime(2026, 12, 10), (await Get(ts[0].Id)).StartDate);   // 開始日を期限の日へ揃える
+
+        var withTime = await _svc.SetTasksDueAsync(ids, new DateTime(2026, 12, 11, 9, 30, 0), true);
+        Assert.Equal(3, withTime.Changed);
+        var got = await Get(ts[2].Id);
+        Assert.True(got.DueHasTime);
+        Assert.Equal(new DateTime(2026, 12, 11, 9, 30, 0), got.DueDate);
+
+        var cleared = await _svc.SetTasksDueAsync(ids, null, false);
+        Assert.Equal(3, cleared.Changed);
+        foreach (var t in ts) { var g = await Get(t.Id); Assert.Null(g.DueDate); Assert.False(g.DueHasTime); }
+    }
+
+    [Fact]
     public async Task Today_SetKeepsExistingDay_AndClearRemoves()
     {
         var (_, _, ts) = await Seed(2);

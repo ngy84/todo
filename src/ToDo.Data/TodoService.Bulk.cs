@@ -158,6 +158,46 @@ public partial class TodoService
         return new BulkResult(changed, ids.Count - changed);
     }
 
+    /// <summary>
+    /// 期限を一括で設定する(null で解除)。単体の <see cref="SetDueAsync"/> と同じ規則: 開始日より前の期限にしたときは開始日を期限の日へ揃える(D-033)。
+    /// 期限を解除するとき、繰り返しタスクは解除できないので変更せず「スキップ」に数える。すでに同じ期限のタスクも変更しない。
+    /// 通知日時など、日付以外は変えない。
+    /// </summary>
+    public async Task<BulkResult> SetTasksDueAsync(IEnumerable<Guid> taskIds, DateTime? due, bool hasTime)
+    {
+        var ids = DistinctIds(taskIds);
+        if (ids.Count == 0) return new BulkResult(0, 0);
+
+        DateTime? newDue = due is { } d
+            ? DateTime.SpecifyKind(hasTime ? new DateTime(d.Year, d.Month, d.Day, d.Hour, d.Minute, 0) : d.Date, DateTimeKind.Unspecified)
+            : null;
+        var newHasTime = newDue != null && hasTime;
+
+        await using var db = await _factory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var now = _now();
+        var changed = 0;
+        foreach (var chunk in ids.Chunk(BulkChunk))
+        {
+            foreach (var t in await db.Tasks.Include(x => x.Recurrence).Where(x => chunk.Contains(x.Id)).ToListAsync())
+            {
+                if (newDue == null && t.Recurrence != null) continue;   // 繰り返しタスクの期限は解除できない
+                var start = t.StartDate;
+                if (newDue != null) start = TaskDateRules.Normalize(t.StartDate, newDue, DateEdited.Due).Start;
+                if (t.DueDate == newDue && t.DueHasTime == newHasTime && t.StartDate == start) continue;
+
+                t.DueDate = newDue;
+                t.DueHasTime = newHasTime;
+                t.StartDate = start is { } s ? DateTime.SpecifyKind(s, DateTimeKind.Unspecified) : null;
+                t.UpdatedAt = now;
+                changed++;
+            }
+            await db.SaveChangesAsync();
+        }
+        await tx.CommitAsync();
+        return new BulkResult(changed, ids.Count - changed);
+    }
+
     /// <summary>「今日のタスク」に設定する / 外す。設定済みのタスクは設定日を変えない(単体の設定と同じ)。</summary>
     public async Task<BulkResult> SetTasksTodayAsync(IEnumerable<Guid> taskIds, bool on)
     {

@@ -31,6 +31,7 @@ public sealed partial class MainWindow
     private async void BulkFlagOn_Click(object sender, RoutedEventArgs e) => await BulkRunAsync(() => VM.BulkFlagAsync(true));
     private async void BulkFlagOff_Click(object sender, RoutedEventArgs e) => await BulkRunAsync(() => VM.BulkFlagAsync(false));
     private async void BulkMove_Click(object sender, RoutedEventArgs e) => await BulkMoveAsync();
+    private async void BulkDue_Click(object sender, RoutedEventArgs e) => await BulkDueAsync();
     private async void BulkDelete_Click(object sender, RoutedEventArgs e) => await BulkDeleteAsync();
     private void BulkClear_Click(object sender, RoutedEventArgs e) => ClearSelection();
 
@@ -83,6 +84,53 @@ public sealed partial class MainWindow
         await Safe(async () => await VM.BulkMoveAsync(target));
     }
 
+    /// <summary>選択全体の期限を変更する(日付、任意で時刻。または期限を解除)。繰り返しタスクは解除できないので、その件数を案内する。</summary>
+    private async Task BulkDueAsync()
+    {
+        if (!VM.IsBulk) return;
+        var picker = new CalendarDatePicker { Date = DateTimeOffset.Now.Date, MinWidth = 200, Header = "期限", FirstDayOfWeek = UiSettings.WeekStartForPicker };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(picker, "新しい期限の日付");
+        var withTime = new CheckBox { Content = "時刻も指定する" };
+        var time = new TimePicker { Time = new TimeSpan(18, 0, 0), IsEnabled = false, MinuteIncrement = 5 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(time, "新しい期限の時刻");
+        withTime.Checked += (_, _) => time.IsEnabled = true;
+        withTime.Unchecked += (_, _) => time.IsEnabled = false;
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(picker);
+        panel.Children.Add(withTime);
+        panel.Children.Add(time);
+        panel.Children.Add(new TextBlock
+        {
+            Text = "開始日が新しい期限より後のタスクは、開始日を期限の日に揃えます。通知の日時は変えません。",
+            TextWrapping = TextWrapping.Wrap, Opacity = 0.75,
+        });
+
+        var dlg = new ContentDialog
+        {
+            RequestedTheme = UiColors.Theme,
+            Title = $"選択した {VM.SelectedCount} 件の期限", Content = panel,
+            PrimaryButtonText = "変更", SecondaryButtonText = "期限を解除", CloseButtonText = "キャンセル",
+            DefaultButton = ContentDialogButton.Primary, XamlRoot = Root.XamlRoot,
+        };
+        var result = await dlg.ShowAsync();
+        if (result == ContentDialogResult.None) return;
+
+        DateTime? due = null;
+        var hasTime = false;
+        if (result == ContentDialogResult.Primary)
+        {
+            if (picker.Date is not { } date) { await ShowMessageAsync("日付を選んでください。"); return; }
+            hasTime = withTime.IsChecked == true;
+            due = date.Date + (hasTime ? time.Time : TimeSpan.Zero);
+        }
+        else if (!await ConfirmAsync($"選択した {VM.SelectedCount} 件の期限を解除します。元に戻すことはできません。")) return;
+
+        BulkResult? r = null;
+        var ok = await Safe(async () => r = await VM.BulkDueAsync(due, hasTime));
+        if (ok && due == null && r is { } res && res.Skipped > 0)
+            await ShowMessageAsync("繰り返しタスクの期限は解除できないため、変更しなかったものがあります(期限がもともと無いタスクを含みます)。");
+    }
+
     // ───────── メニュー・キー ─────────
 
     /// <summary>複数選択中に、選択した行で開くメニュー(「選択した N 件を…」)。</summary>
@@ -96,6 +144,7 @@ public sealed partial class MainWindow
         menu.Items.Add(BulkItem($"選択した {n} 件を今日のタスクから外す", () => BulkRunAsync(() => VM.BulkTodayAsync(false))));
         menu.Items.Add(BulkItem($"選択した {n} 件にフラグを付ける", () => BulkRunAsync(() => VM.BulkFlagAsync(true))));
         menu.Items.Add(BulkItem($"選択した {n} 件のフラグを外す", () => BulkRunAsync(() => VM.BulkFlagAsync(false))));
+        menu.Items.Add(BulkItem($"選択した {n} 件の期限を変更…", BulkDueAsync));
         menu.Items.Add(BulkItem($"選択した {n} 件を別のセクションへ移動…", BulkMoveAsync));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(BulkItem($"選択した {n} 件を削除…", BulkDeleteAsync));
